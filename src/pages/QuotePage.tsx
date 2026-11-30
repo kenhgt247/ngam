@@ -7,7 +7,9 @@ import { CommentsSheet } from '../components/CommentsSheet';
 import { getRandomBackground } from '../utils/backgrounds';
 import { Quote } from '../types';
 import { UserMenu } from '../components/UserMenu';
-import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Flag } from 'lucide-react';
+import { ReportSheet } from '../components/ReportSheet';
+import { LIMITS } from '../utils/moderation';
 import { Splash, LogoButton, AboutSheet } from '../components/Brand';
 
 export default function QuotePage() {
@@ -18,6 +20,8 @@ export default function QuotePage() {
   const [loading, setLoading] = useState(true);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchQuote = async () => {
@@ -83,10 +87,11 @@ export default function QuotePage() {
     return <Splash />;
   }
 
-  if (!quote || !background) {
+  const hidden = !!quote && (quote.reportCount || 0) >= LIMITS.hideAfterReports && !quote.reportOk;
+  if (!quote || !background || hidden) {
     return (
       <div className="w-full h-[100dvh] bg-slate-950 flex flex-col items-center justify-center text-white gap-4">
-        <p>Không tìm thấy câu nói này.</p>
+        <p>{hidden ? 'Câu này đang được NGẪM kiểm tra.' : 'Không tìm thấy câu nói này.'}</p>
         <button onClick={() => navigate(-1)} className="px-4 py-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors">
           Quay lại
         </button>
@@ -124,9 +129,17 @@ export default function QuotePage() {
           <MessageCircle className="w-5 h-5" />
           <span>Bình luận</span>
         </button>
+        <button onClick={() => setIsReportOpen(true)} className="flex items-center gap-1 text-xs text-white/50 hover:text-rose-300">
+          <Flag className="w-3.5 h-3.5" /> Báo cáo vi phạm
+        </button>
       </div>
 
       <AboutSheet isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
+      <ReportSheet quote={quote} isOpen={isReportOpen} onClose={() => setIsReportOpen(false)}
+        onDone={m => { setToast(m); setTimeout(() => setToast(null), 2500); }} />
+      {toast && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 bg-white/20 backdrop-blur-md border border-white/20 text-white px-4 py-2 rounded-full text-sm font-medium shadow-xl">{toast}</div>
+      )}
 
       <CommentsSheet
         isOpen={isCommentsOpen}

@@ -1,4 +1,4 @@
-import { Heart, Share2, Copy, Play, Pause, ChevronRight, ListFilter, Bookmark, Music, VolumeX, MessageCircle } from 'lucide-react';
+import { Heart, Share2, Copy, Play, Pause, ChevronRight, ListFilter, Bookmark, Music, VolumeX, MessageCircle, Flag } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 interface ControlsProps {
@@ -15,6 +15,7 @@ interface ControlsProps {
   onOpenFilters: () => void;
   onOpenFavorites: () => void;
   onOpenComments?: () => void;
+  onReport?: () => void;
 }
 
 export function Controls({
@@ -30,7 +31,8 @@ export function Controls({
   onCopy,
   onOpenFilters,
   onOpenFavorites,
-  onOpenComments
+  onOpenComments,
+  onReport
 }: ControlsProps) {
   return (
     <div className="absolute bottom-0 left-0 right-0 p-6 z-30 flex flex-col items-center gap-6 bg-gradient-to-t from-black/80 via-black/40 to-transparent pb-8">
@@ -80,6 +82,12 @@ export function Controls({
         <button onClick={onOpenFilters} className="hover:text-white transition-colors p-2">
           <ListFilter className="w-5 h-5" />
         </button>
+
+        {onReport && (
+          <button onClick={onReport} className="hover:text-rose-300 transition-colors p-2" title="Báo cáo vi phạm">
+            <Flag className="w-5 h-5" />
+          </button>
+        )}
       </div>
     </div>
   );

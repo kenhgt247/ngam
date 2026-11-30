@@ -46,6 +46,8 @@ export interface Quote {
   fontFamily?: string;
   textColor?: string;
   slug: string;
+  reportCount?: number;   // số lượt bị báo cáo
+  reportOk?: boolean;     // admin đã xem và giữ lại
 }
 
 export interface User {

@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Loader2, Image as ImageIcon, Upload } from 'lucide-react';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, addDoc, query, where, getDocs } from 'firebase/firestore';
+import { checkQuote, checkText, LIMITS } from '../utils/moderation';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
@@ -17,7 +18,7 @@ interface PostQuoteModalProps {
 }
 
 export function PostQuoteModal({ isOpen, onClose }: PostQuoteModalProps) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [content, setContent] = useState('');
   const [author, setAuthor] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
@@ -127,6 +128,21 @@ export function PostQuoteModal({ isOpen, onClose }: PostQuoteModalProps) {
       setError('Vui lòng nhập nội dung câu nói.');
       return;
     }
+    if (!isAdmin) {
+      const bad = checkQuote(content) || (author.trim() ? checkText(author) : null);
+      if (bad) { setError(bad); return; }
+      try {
+        const mine = await getDocs(query(collection(db, 'quotes'), where('authorId', '==', user.uid)));
+        const since = Date.now() - 24 * 3600 * 1000;
+        const today = mine.docs.filter(d => (d.data().createdAt || 0) > since).length;
+        if (today >= LIMITS.perDay) {
+          setError(`Mỗi người được đăng tối đa ${LIMITS.perDay} câu trong 24 giờ. Hẹn bạn ngày mai nhé!`);
+          return;
+        }
+      } catch (err) {
+        console.error('Không kiểm tra được giới hạn đăng bài:', err);
+      }
+    }
 
     if (audioUrl.trim()) {
       const url = audioUrl.trim();
@@ -168,6 +184,7 @@ export function PostQuoteModal({ isOpen, onClose }: PostQuoteModalProps) {
         createdAt: Date.now(),
         views: 0,
         likes: 0,
+        reportCount: 0,
         backgroundType,
         color: backgroundType === 'color' ? selectedColor : '',
         imageUrl: backgroundType === 'image' ? finalImageUrl : '',

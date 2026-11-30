@@ -12,6 +12,8 @@ import { Quote, Category, Mood } from '../types';
 import { UserMenu } from '../components/UserMenu';
 import { quotes as fallbackQuotes } from '../data/quotes';
 import { Splash, LogoButton, AboutSheet } from '../components/Brand';
+import { ReportSheet } from '../components/ReportSheet';
+import { LIMITS } from '../utils/moderation';
 
 export default function HomePage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
@@ -31,6 +33,7 @@ export default function HomePage() {
   const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -52,7 +55,10 @@ export default function HomePage() {
         const snapshot = await getDocs(q);
         const fetchedQuotes: Quote[] = [];
         snapshot.forEach(doc => {
-          fetchedQuotes.push({ id: doc.id, ...doc.data() } as Quote);
+          const q = { id: doc.id, ...doc.data() } as Quote;
+          // câu bị báo cáo nhiều lần sẽ tạm ẩn cho tới khi admin xem
+          if ((q.reportCount || 0) >= LIMITS.hideAfterReports && !q.reportOk) return;
+          fetchedQuotes.push(q);
         });
 
         if (fetchedQuotes.length > 0) {
@@ -322,6 +328,7 @@ export default function HomePage() {
         onOpenFilters={() => setIsFiltersOpen(true)}
         onOpenFavorites={() => setIsFavoritesOpen(true)}
         onOpenComments={() => setIsCommentsOpen(true)}
+        onReport={() => setIsReportOpen(true)}
       />
 
       <FilterSheet 
@@ -351,6 +358,7 @@ export default function HomePage() {
       />
 
       <AboutSheet isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
+      <ReportSheet quote={currentQuote} isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} onDone={showToast} />
 
       {toast && (
         <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 bg-white/20 backdrop-blur-md border border-white/20 text-white px-4 py-2 rounded-full text-sm font-medium shadow-xl animate-in fade-in slide-in-from-top-4">
