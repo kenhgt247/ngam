@@ -1,0 +1,22 @@
+// Nhận diện link video ngắn người dùng dán vào (YouTube Shorts, TikTok, Facebook Reels) và tạo link nhúng.
+export type VideoKind = 'youtube' | 'tiktok' | 'facebook';
+
+export function parseVideoLink(raw: string): { kind: VideoKind; id: string; url: string } | null {
+  const u = raw.trim();
+  let m = u.match(/(?:youtube\.com\/(?:shorts\/|watch\?(?:.*&)?v=|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+  if (m) return { kind: 'youtube', id: m[1], url: `https://www.youtube.com/shorts/${m[1]}` };
+  m = u.match(/tiktok\.com\/@[^/]+\/video\/(\d{8,25})/i) || u.match(/tiktok\.com\/(?:embed\/v2\/|player\/v1\/)(\d{8,25})/i);
+  if (m) return { kind: 'tiktok', id: m[1], url: u.split('?')[0] };
+  m = u.match(/facebook\.com\/(?:reel\/|watch\/?\?v=|[^/]+\/videos\/)(\d{6,25})/i) || u.match(/fb\.watch\/([A-Za-z0-9_-]+)/i);
+  if (m) return { kind: 'facebook', id: m[1], url: u.split('&')[0] };
+  return null;
+}
+
+/** Link khung phát nhúng (tự phát, tắt tiếng) */
+export function embedUrl(kind: VideoKind, id: string, url: string) {
+  if (kind === 'youtube') return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${id}&rel=0&modestbranding=1`;
+  if (kind === 'tiktok') return `https://www.tiktok.com/player/v1/${id}?autoplay=1&loop=1&music_info=0&description=0&rel=0`;
+  return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&autoplay=true&mute=1`;
+}
+
+export const KIND_NAME: Record<VideoKind, string> = { youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook' };
