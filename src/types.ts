@@ -46,6 +46,7 @@ export interface Quote {
   fontFamily?: string;
   textColor?: string;
   slug: string;
+  videoUrl?: string;      // video Ngẫm (ông Tư & bé Bin)
   reportCount?: number;   // số lượt bị báo cáo
   reportOk?: boolean;     // admin đã xem và giữ lại
 }

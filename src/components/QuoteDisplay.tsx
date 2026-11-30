@@ -7,6 +7,7 @@ import { doc, updateDoc, increment } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
 import { Link } from 'react-router-dom';
+import { Play, X } from 'lucide-react';
 
 interface QuoteDisplayProps {
   quote: Quote;
@@ -45,6 +46,8 @@ export function QuoteDisplay({ quote, background, isAudioPlaying = true, onSwipe
   };
 
   const [hasAudioError, setHasAudioError] = React.useState(false);
+  const [showVideo, setShowVideo] = React.useState(false);
+  useEffect(() => { setShowVideo(false); }, [quote.id]);
 
   useEffect(() => {
     setHasAudioError(false);
@@ -167,10 +170,29 @@ export function QuoteDisplay({ quote, background, isAudioPlaying = true, onSwipe
                   {quote.mood}
                 </span>
               </div>
+              {quote.videoUrl && (
+                <button onClick={() => setShowVideo(true)}
+                  className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2E5E2B]/90 text-white text-sm font-medium shadow-lg backdrop-blur-sm active:scale-95">
+                  <Play className="w-4 h-4" fill="currentColor" /> Xem video
+                </button>
+              )}
             </div>
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {showVideo && quote.videoUrl && (
+        <div className="fixed inset-0 z-[70] bg-black/90 flex flex-col items-center justify-center p-4 gap-3"
+          onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()} onClick={() => setShowVideo(false)}>
+          <button onClick={() => setShowVideo(false)} className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center" aria-label="Đóng">
+            <X className="w-5 h-5" />
+          </button>
+          <video src={quote.videoUrl} controls autoPlay playsInline preload="metadata" onClick={e => e.stopPropagation()}
+            className="max-h-[80vh] max-w-full rounded-2xl shadow-2xl bg-black" />
+          <a href={quote.videoUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+            className="text-white/60 text-xs underline">Không xem được? Mở video ở tab mới</a>
+        </div>
+      )}
     </div>
   );
 }
