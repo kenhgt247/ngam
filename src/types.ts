@@ -47,6 +47,8 @@ export interface Quote {
   textColor?: string;
   slug: string;
   videoUrl?: string;      // video Ngẫm (ông Tư & bé Bin)
+  thumbUrl?: string;      // ảnh bìa video
+  scene?: string;         // cảnh nền (xem utils/scenes.ts)
   reportCount?: number;   // số lượt bị báo cáo
   reportOk?: boolean;     // admin đã xem và giữ lại
 }

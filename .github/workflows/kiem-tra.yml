@@ -1,0 +1,38 @@
+name: Kiem tra giao dien
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Cai thu vien
+        run: npm install --no-audit --no-fund
+      - name: Kiem tra loi TypeScript
+        run: npx tsc --noEmit 2>&1 | tee tsc.txt || true
+      - name: Dung trang
+        run: npm run build
+      - name: Chup anh man hinh
+        run: |
+          npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          npm install --no-save playwright@1 > /dev/null 2>&1
+          npx playwright install --with-deps chromium > /dev/null 2>&1
+          sleep 3
+          mkdir -p shots
+          node kiem-tra/chup.mjs || echo "chup loi" >> shots/console.txt
+          cp tsc.txt shots/ || true
+      - name: Dua anh len nhanh kiem-tra-anh
+        run: |
+          cd shots
+          git init -q && git checkout -q -b kiem-tra-anh
+          git config user.name "kiem-tra" && git config user.email "kiem-tra@users.noreply.github.com"
+          git add -A && git commit -q -m "anh kiem tra ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" kiem-tra-anh

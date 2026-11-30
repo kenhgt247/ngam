@@ -2,6 +2,10 @@
   "version": 2,
   "rewrites": [
     {
+      "source": "/quote/:slug",
+      "destination": "/api/q?slug=:slug"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
