@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, orderBy, getDocs, addDoc, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { checkText, LIMITS } from '../utils/moderation';
 import { db } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
 import { X, Send, Trash2, User as UserIcon, Loader2 } from 'lucide-react';
@@ -59,6 +60,8 @@ export function CommentsSheet({ quoteId, isOpen, onClose }: CommentsSheetProps) 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !newComment.trim()) return;
+    const bad = newComment.trim().length > LIMITS.commentMax ? `Bình luận tối đa ${LIMITS.commentMax} ký tự.` : checkText(newComment);
+    if (bad) { alert(bad); return; }
 
     setIsSubmitting(true);
     try {
@@ -81,6 +84,8 @@ export function CommentsSheet({ quoteId, isOpen, onClose }: CommentsSheetProps) 
 
   const handleUpdate = async (commentId: string) => {
     if (!user || !editContent.trim()) return;
+    const bad = editContent.trim().length > LIMITS.commentMax ? `Bình luận tối đa ${LIMITS.commentMax} ký tự.` : checkText(editContent);
+    if (bad) { alert(bad); return; }
     try {
       await updateDoc(doc(db, 'comments', commentId), {
         content: editContent.trim()
