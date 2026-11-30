@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { collection, query, where, getDocs, limit, updateDoc, doc, increment, setDoc, deleteDoc } from 'firebase/firestore';
-import { Home, Compass, Plus, Clapperboard, BookOpen, Search, X, Link2, ImageDown, Copy, Repeat, Music, Flag, Smartphone, Info, ChevronUp, Bell, Trash2 } from 'lucide-react';
+import { Home, Compass, Plus, Clapperboard, BookOpen, PenLine, Video as VideoIcon, Search, X, Link2, ImageDown, Copy, Repeat, Music, Flag, Smartphone, Info, ChevronUp, Bell, Trash2 } from 'lucide-react';
 import { db, auth } from '../lib/firebase';
 import { Quote } from '../types';
 import { quotes as fallbackQuotes } from '../data/quotes';
@@ -13,7 +13,8 @@ import { ReportSheet } from '../components/ReportSheet';
 import { CommentsSheet } from '../components/CommentsSheet';
 import { PostQuoteModal } from '../components/PostQuoteModal';
 import { Sheet, SheetItem } from '../components/Sheet';
-import { QuoteSlide, VideoSlide, ActionRail } from '../components/Slides';
+import { QuoteSlide, VideoSlide, EmbedSlide, ActionRail } from '../components/Slides';
+import { PostVideoModal } from '../components/PostVideoModal';
 import { hidden, todayQuote, shuffle, cap, bgOf } from '../utils/feed';
 import { speak, stopSpeak, canSpeak } from '../utils/speak';
 import { shareQuoteImage } from '../utils/shareImage';
@@ -57,11 +58,12 @@ export default function HomePage() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [sheet, setSheet] = useState<'' | 'explore' | 'search' | 'share' | 'more' | 'sotay' | 'login' | 'install'>('');
+  const [sheet, setSheet] = useState<'' | 'explore' | 'search' | 'share' | 'more' | 'sotay' | 'login' | 'install' | 'post'>('');
   const [isCommentsOpen, setCommentsOpen] = useState(false);
   const [isReportOpen, setReportOpen] = useState(false);
   const [isAboutOpen, setAboutOpen] = useState(false);
   const [isPostOpen, setPostOpen] = useState(false);
+  const [isPostVideoOpen, setPostVideoOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [intro, setIntro] = useState(!ss.get('ngam_intro'));
   const [showHint, setShowHint] = useState(!ss.get('ngam_hint'));
@@ -71,8 +73,7 @@ export default function HomePage() {
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2200); };
 
   // ---- tải câu (lưu bản sao để mở được khi mất mạng)
-  useEffect(() => {
-    (async () => {
+  const load = useCallback(async () => {
       try {
         const snap = await getDocs(query(collection(db, 'quotes'), where('isApproved', '==', true), limit(500)));
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as Quote));
@@ -84,8 +85,8 @@ export default function HomePage() {
         console.error('Không tải được câu:', e);
         try { const c = JSON.parse(localStorage.getItem('ngam_cache') || '[]'); setAll(c.length ? c : localFallback()); } catch { setAll(localFallback()); }
       } finally { setLoading(false); }
-    })();
   }, []);
+  useEffect(() => { load(); }, [load]);
 
   // ---- dựng danh sách vuốt
   const visible = useMemo(() => all.filter(q => !hidden(q)), [all]);
@@ -237,7 +238,9 @@ export default function HomePage() {
         {feed.map((q, i) => (
           <section key={q.id + '_' + i} className="slide bg-reu">
             {Math.abs(i - active) <= 2 && (tab === 'video'
-              ? <VideoSlide q={q} active={i === active && !sheet && !isCommentsOpen} muted={muted} setMuted={setMuted} />
+              ? (q.videoKind
+                ? <EmbedSlide q={q} active={i === active && !sheet && !isCommentsOpen} muted={muted} setMuted={setMuted} />
+                : <VideoSlide q={q} active={i === active && !sheet && !isCommentsOpen} muted={muted} setMuted={setMuted} />)
               : <QuoteSlide q={q} active={i === active} today={!!today && q.id === today.id && i === 0 && !filterLabel} musicOn={musicOn} onOpenVideo={openVideo} />)}
             {i === 0 && showHint && tab === 'home' && feed.length > 1 && (
               <div className="absolute bottom-24 inset-x-0 flex flex-col items-center text-kem/80 pointer-events-none">
@@ -287,7 +290,7 @@ export default function HomePage() {
           <TabBtn icon={<Home className="w-6 h-6" />} label="Hôm nay" on={tab === 'home' && !filterLabel} onClick={goHome} />
           <TabBtn icon={<Compass className="w-6 h-6" />} label="Khám phá" on={!!filterLabel && tab === 'home'} onClick={() => setSheet('explore')} />
           <div className="flex justify-center pb-1">
-            <button onClick={() => (user ? setPostOpen(true) : setSheet('login'))} aria-label="Đăng câu của bạn"
+            <button onClick={() => (user ? setSheet('post') : setSheet('login'))} aria-label="Đăng câu của bạn"
               className="w-14 h-10 rounded-2xl bg-kem text-reu flex items-center justify-center shadow-lg active:scale-95 border-2 border-nang">
               <Plus className="w-6 h-6" strokeWidth={2.6} />
             </button>
@@ -373,9 +376,14 @@ export default function HomePage() {
         ))}
       </Sheet>
 
-      <Sheet isOpen={sheet === 'login'} onClose={() => setSheet('')} title="Đăng câu của bạn">
-        <p className="text-sm text-kem/75 leading-relaxed">Đăng nhập bằng Google để chia sẻ câu ngẫm của riêng bạn với mọi người. Câu được hiện ngay sau khi qua bộ lọc của NGẪM.</p>
-        <button onClick={async () => { if (await loginGoogle()) { setSheet(''); setPostOpen(true); } }} className="mt-5 w-full py-3 rounded-full bg-kem text-reu font-semibold">Đăng nhập bằng Google</button>
+      <Sheet isOpen={sheet === 'login'} onClose={() => setSheet('')} title="Đăng bài của bạn">
+        <p className="text-sm text-kem/75 leading-relaxed">Đăng nhập bằng Google để chia sẻ câu ngẫm hoặc video ngắn của bạn với mọi người. Bài được hiện ngay sau khi qua bộ lọc của NGẪM.</p>
+        <button onClick={async () => { if (await loginGoogle()) setSheet('post'); }} className="mt-5 w-full py-3 rounded-full bg-kem text-reu font-semibold">Đăng nhập bằng Google</button>
+      </Sheet>
+
+      <Sheet isOpen={sheet === 'post'} onClose={() => setSheet('')} title="Bạn muốn đăng gì?">
+        <SheetItem icon={<PenLine className="w-5 h-5 text-nang" />} label="Câu ngẫm" hint="Một câu nói hay của bạn" onClick={() => { setSheet(''); setPostOpen(true); }} />
+        <SheetItem icon={<VideoIcon className="w-5 h-5 text-nang" />} label="Video ngắn" hint="Dán link YouTube Shorts, TikTok hoặc Facebook Reels" onClick={() => { setSheet(''); setPostVideoOpen(true); }} />
       </Sheet>
 
       <Sheet isOpen={sheet === 'install'} onClose={() => setSheet('')} title="Cài NGẪM lên điện thoại">
@@ -398,6 +406,7 @@ export default function HomePage() {
       {cur && <ReportSheet quote={cur} isOpen={isReportOpen} onClose={() => setReportOpen(false)} onDone={showToast} />}
       <AboutSheet isOpen={isAboutOpen} onClose={() => setAboutOpen(false)} />
       <PostQuoteModal isOpen={isPostOpen} onClose={() => setPostOpen(false)} />
+      <PostVideoModal isOpen={isPostVideoOpen} onClose={() => setPostVideoOpen(false)} onDone={m => { showToast(m); load().then(() => setTab('video')); }} />
     </main>
   );
 }

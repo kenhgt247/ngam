@@ -48,6 +48,8 @@ export interface Quote {
   slug: string;
   videoUrl?: string;      // video Ngẫm (ông Tư & bé Bin)
   thumbUrl?: string;      // ảnh bìa video
+  videoKind?: 'youtube' | 'tiktok' | 'facebook';  // video người dùng dán link
+  videoId?: string;
   scene?: string;         // cảnh nền (xem utils/scenes.ts)
   reportCount?: number;   // số lượt bị báo cáo
   reportOk?: boolean;     // admin đã xem và giữ lại

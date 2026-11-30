@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, ReactNode } from 'react';
 import ReactPlayer from 'react-player';
 import { Heart, MessageCircle, Bookmark, Headphones, Share2, MoreHorizontal, Play, Volume2, VolumeX, Pause, Sun } from 'lucide-react';
 import { Quote } from '../types';
-import { bgOf, cap, authorOf, todayLabel } from '../utils/feed';
+import { bgOf, cap, authorOf, todayLabel, mediaUrl } from '../utils/feed';
+import { embedUrl, KIND_NAME } from '../utils/videoLink';
 
 const sizeFor = (t: string) => (t.length < 60 ? 'text-[30px] sm:text-5xl' : t.length < 120 ? 'text-[26px] sm:text-4xl' : t.length < 200 ? 'text-[22px] sm:text-3xl' : 'text-[19px] sm:text-2xl');
 
@@ -26,7 +27,7 @@ export function QuoteSlide({ q, active, today, musicOn, onOpenVideo }: { q: Quot
           <p className="mt-2 text-[11px] text-kem/55">{[cap(q.category), cap(q.mood)].filter(Boolean).join(' · ')}</p>
           {q.videoUrl && onOpenVideo && (
             <button onClick={() => onOpenVideo(q)} className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-la/90 text-kem text-sm font-medium shadow-lg active:scale-95">
-              <Play className="w-4 h-4" fill="currentColor" /> Xem video ông Tư &amp; Bin
+              <Play className="w-4 h-4" fill="currentColor" /> {q.videoKind ? 'Xem video' : <>Xem video ông Tư &amp; Bin</>}
             </button>
           )}
         </div>
@@ -35,6 +36,46 @@ export function QuoteSlide({ q, active, today, musicOn, onOpenVideo }: { q: Quot
         <div className="hidden"><ReactPlayer url={q.audioUrl} playing loop volume={0.5} width="0" height="0" playsinline
           config={{ youtube: { playerVars: { autoplay: 1, controls: 0 } } } as any} /></div>
       )}
+    </div>
+  );
+}
+
+/** Video người dùng dán link (YouTube/TikTok/Facebook). Lớp phủ trong suốt giữ thao tác vuốt; chạm để bật tiếng/dừng. */
+export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: boolean; muted: boolean; setMuted: (m: boolean) => void }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [paused, setPaused] = useState(false);
+  const kind = q.videoKind!, id = q.videoId || '';
+  const send = (cmd: 'unMute' | 'mute' | 'play' | 'pause') => {
+    const w = ref.current?.contentWindow; if (!w) return;
+    if (kind === 'youtube') {
+      const f = { unMute: 'unMute', mute: 'mute', play: 'playVideo', pause: 'pauseVideo' }[cmd];
+      w.postMessage(JSON.stringify({ event: 'command', func: f, args: [] }), '*');
+    } else if (kind === 'tiktok') w.postMessage({ type: cmd, value: null, 'x-tiktok-player': true }, '*');
+  };
+  useEffect(() => { if (active && !muted) setTimeout(() => send('unMute'), 900); setPaused(false); }, [active]);
+  const tap = () => {
+    if (kind === 'facebook') { window.open(q.videoUrl, '_blank'); return; }
+    if (muted) { setMuted(false); send('unMute'); send('play'); return; }
+    if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); }
+  };
+  const src = embedUrl(kind, id, q.videoUrl || '') + (kind === 'youtube' ? '&enablejsapi=1' : '');
+  const thumb = kind === 'youtube' ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '';
+  return (
+    <div className="absolute inset-0 bg-black">
+      {thumb && <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60 blur-sm" />}
+      {active && <iframe ref={ref} src={src} title="video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        className="absolute inset-x-0 top-[8%] h-[84%] w-full border-0" />}
+      <div className="absolute inset-0" onClick={tap} />
+      {active && (muted || kind === 'facebook') && (
+        <div className="absolute left-4 bottom-[150px] flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 text-kem text-xs pointer-events-none">
+          <VolumeX className="w-4 h-4" /> {kind === 'facebook' ? 'Chạm để mở trên Facebook' : 'Chạm để bật tiếng'}
+        </div>
+      )}
+      {paused && <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><div className="w-20 h-20 rounded-full bg-black/40 flex items-center justify-center text-kem"><Pause className="w-9 h-9" fill="currentColor" /></div></div>}
+      <div className="absolute left-4 right-20 bottom-24 text-left pointer-events-none">
+        <p className="text-sm font-semibold text-kem text-shadow">{q.author} · <span className="font-normal text-kem/70">{KIND_NAME[kind]}</span></p>
+        <p className="mt-1 font-serif text-[15px] leading-snug text-kem/90 line-clamp-2 text-shadow">{q.content}</p>
+      </div>
     </div>
   );
 }
@@ -61,7 +102,7 @@ export function VideoSlide({ q, active, muted, setMuted }: { q: Quote; active: b
   };
   return (
     <div className="absolute inset-0 bg-black" onClick={tap}>
-      <video ref={ref} src={q.videoUrl} poster={q.thumbUrl} playsInline loop muted={muted} preload={active ? 'auto' : 'metadata'}
+      <video ref={ref} src={mediaUrl(q.videoUrl)} poster={mediaUrl(q.thumbUrl)} playsInline loop muted={muted} preload={active ? 'auto' : 'metadata'}
         className="absolute inset-0 w-full h-full object-contain" />
       <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
       {muted && active && (
