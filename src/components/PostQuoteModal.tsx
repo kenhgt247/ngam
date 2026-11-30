@@ -168,7 +168,7 @@ export function PostQuoteModal({ isOpen, onClose }: PostQuoteModalProps) {
 
       let finalImageUrl = imageUrl.trim();
       if (backgroundType === 'image' && !finalImageUrl) {
-        finalImageUrl = images[Math.floor(Math.random() * images.length)];
+        finalImageUrl = ''; // không chọn ảnh riêng thì trang tự dùng cảnh làng quê
       }
 
       const newQuote: Partial<Quote> = {

@@ -1,370 +1,404 @@
-import { useState, useEffect, useCallback } from 'react';
-import { collection, query, where, getDocs, limit, orderBy, updateDoc, doc, increment, setDoc, deleteDoc } from 'firebase/firestore';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { collection, query, where, getDocs, limit, updateDoc, doc, increment, setDoc, deleteDoc } from 'firebase/firestore';
+import { Home, Compass, Plus, Clapperboard, BookOpen, Search, X, Link2, ImageDown, Copy, Repeat, Music, Flag, Smartphone, Info, ChevronUp, Bell, Trash2 } from 'lucide-react';
 import { db, auth } from '../lib/firebase';
-import { QuoteDisplay } from '../components/QuoteDisplay';
-import { Controls } from '../components/Controls';
-import { FilterSheet } from '../components/FilterSheet';
-import { FavoritesList } from '../components/FavoritesList';
-import { CommentsSheet } from '../components/CommentsSheet';
-import { getRandomBackground } from '../utils/backgrounds';
-import { useLocalStorage } from '../hooks/useLocalStorage';
-import { Quote, Category, Mood } from '../types';
-import { UserMenu } from '../components/UserMenu';
+import { Quote } from '../types';
 import { quotes as fallbackQuotes } from '../data/quotes';
-import { Splash, LogoButton, AboutSheet } from '../components/Brand';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import { useAuth } from '../hooks/useAuth';
+import { UserMenu, loginGoogle } from '../components/UserMenu';
+import { LogoButton, AboutSheet } from '../components/Brand';
 import { ReportSheet } from '../components/ReportSheet';
-import { LIMITS } from '../utils/moderation';
+import { CommentsSheet } from '../components/CommentsSheet';
+import { PostQuoteModal } from '../components/PostQuoteModal';
+import { Sheet, SheetItem } from '../components/Sheet';
+import { QuoteSlide, VideoSlide, ActionRail } from '../components/Slides';
+import { hidden, todayQuote, shuffle, cap, bgOf } from '../utils/feed';
+import { speak, stopSpeak, canSpeak } from '../utils/speak';
+import { shareQuoteImage } from '../utils/shareImage';
+import { stripAccents } from '../utils/moderation';
+import { pushSupported, subscribePush } from '../utils/push';
+
+const CATS = ['Châm ngôn cuộc sống', 'Bài học cuộc sống', 'Ngẫm sự đời', 'Trưởng thành', 'Cô đơn', 'Buông bỏ', 'Cố gắng', 'Động lực',
+  'Thức tỉnh', 'Chữa lành', 'Tình người', 'Tiền bạc và giá trị', 'Im lặng', 'Nhân quả', 'Bình yên'];
+const MOODS = ['Trầm lắng', 'Tích cực', 'Buồn', 'Bình yên', 'Sâu sắc', 'Động lực', 'Ngẫm sự đời'];
+const norm = (s: string) => stripAccents(s || '').toLowerCase();
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const ss = { get: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k: string) => { try { sessionStorage.setItem(k, '1'); } catch {} } };
+
+function localFallback(): Quote[] {
+  return fallbackQuotes.map(q => ({ ...q, isApproved: true, createdAt: 0, views: 0, likes: 0, backgroundType: 'gradient', slug: q.id })) as Quote[];
+}
 
 export default function HomePage() {
-  const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [currentQuote, setCurrentQuote] = useState<Quote | null>(null);
-  const [background, setBackground] = useState<{type: string, value: string} | null>(null);
-  
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
-  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
-  const [isFavoritesOpen, setIsFavoritesOpen] = useState(false);
-  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
-  
-  const [selectedCategory, setSelectedCategory] = useState<Category | undefined>();
-  const [selectedMood, setSelectedMood] = useState<Mood | undefined>();
-  
-  const [favorites, setFavorites] = useLocalStorage<Quote[]>('ngam_favorites', []);
-  const [toast, setToast] = useState<string | null>(null);
+  const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [all, setAll] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isAboutOpen, setIsAboutOpen] = useState(false);
-  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [tab, setTab] = useState<'home' | 'video'>(location.pathname.startsWith('/video') ? 'video' : 'home');
+  const [filter, setFilter] = useState<{ category?: string; mood?: string }>({});
+  const [startId, setStartId] = useState<string | null>(null);
+  const [feed, setFeed] = useState<Quote[]>([]);
+  const [active, setActive] = useState(0);
+  const feedRef = useRef<HTMLDivElement>(null);
+  const viewed = useRef(new Set<string>());
 
-  const showToast = (message: string) => {
-    setToast(message);
-    setTimeout(() => setToast(null), 2000);
-  };
+  const [liked, setLiked] = useLocalStorage<string[]>('ngam_liked', []);
+  const [favorites, setFavorites] = useLocalStorage<Quote[]>('ngam_favorites', []);
+  const [likeDelta, setLikeDelta] = useState<Record<string, number>>({});
+  const [musicOn, setMusicOn] = useState(true);
+  const [autoplay, setAutoplay] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  // Fetch quotes from Firestore
+  const [sheet, setSheet] = useState<'' | 'explore' | 'search' | 'share' | 'more' | 'sotay' | 'login' | 'install'>('');
+  const [isCommentsOpen, setCommentsOpen] = useState(false);
+  const [isReportOpen, setReportOpen] = useState(false);
+  const [isAboutOpen, setAboutOpen] = useState(false);
+  const [isPostOpen, setPostOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [intro, setIntro] = useState(!ss.get('ngam_intro'));
+  const [showHint, setShowHint] = useState(!ss.get('ngam_hint'));
+  const [installTip, setInstallTip] = useState(false);
+  const deferredPrompt = useRef<any>(null);
+
+  const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2200); };
+
+  // ---- tải câu (lưu bản sao để mở được khi mất mạng)
   useEffect(() => {
-    const fetchQuotes = async () => {
+    (async () => {
       try {
-        let q = query(collection(db, 'quotes'), where('isApproved', '==', true), limit(100));
-        
-        if (selectedCategory) {
-          q = query(collection(db, 'quotes'), where('isApproved', '==', true), where('category', '==', selectedCategory), limit(100));
-        } else if (selectedMood) {
-          q = query(collection(db, 'quotes'), where('isApproved', '==', true), where('mood', '==', selectedMood), limit(100));
-        }
+        const snap = await getDocs(query(collection(db, 'quotes'), where('isApproved', '==', true), limit(500)));
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as Quote));
+        if (list.length) {
+          setAll(list);
+          try { localStorage.setItem('ngam_cache', JSON.stringify(list.slice(0, 300).map(q => ({ ...q, imageUrl: (q.imageUrl || '').startsWith('data:') ? '' : q.imageUrl })))); } catch {}
+        } else setAll(localFallback());
+      } catch (e) {
+        console.error('Không tải được câu:', e);
+        try { const c = JSON.parse(localStorage.getItem('ngam_cache') || '[]'); setAll(c.length ? c : localFallback()); } catch { setAll(localFallback()); }
+      } finally { setLoading(false); }
+    })();
+  }, []);
 
-        const snapshot = await getDocs(q);
-        const fetchedQuotes: Quote[] = [];
-        snapshot.forEach(doc => {
-          const q = { id: doc.id, ...doc.data() } as Quote;
-          // câu bị báo cáo nhiều lần sẽ tạm ẩn cho tới khi admin xem
-          if ((q.reportCount || 0) >= LIMITS.hideAfterReports && !q.reportOk) return;
-          fetchedQuotes.push(q);
-        });
+  // ---- dựng danh sách vuốt
+  const visible = useMemo(() => all.filter(q => !hidden(q)), [all]);
+  const videos = useMemo(() => visible.filter(q => q.videoUrl).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [visible]);
+  const today = useMemo(() => todayQuote(visible), [visible]);
 
-        if (fetchedQuotes.length > 0) {
-          setQuotes(fetchedQuotes);
-          const randomQ = fetchedQuotes[Math.floor(Math.random() * fetchedQuotes.length)];
-          setCurrentQuote(randomQ);
-          setBackground(getRandomBackground(randomQ.backgroundType as any, randomQ.color, randomQ.imageUrl));
-          if (randomQ.audioUrl) setIsAudioPlaying(true);
-        } else {
-          // Fallback to local data if firestore is empty or no match
-          const localQuotes = fallbackQuotes.map(q => ({
-            ...q,
-            isApproved: true,
-            createdAt: Date.now(),
-            views: 0,
-            likes: 0,
-            backgroundType: q.backgroundType || 'gradient',
-            slug: q.id
-          })) as Quote[];
-          
-          let filtered = localQuotes;
-          if (selectedCategory) filtered = filtered.filter(q => q.category === selectedCategory);
-          if (selectedMood) filtered = filtered.filter(q => q.mood === selectedMood);
-          
-          if (filtered.length === 0) filtered = localQuotes;
-          
-          setQuotes(filtered);
-          const randomQ = filtered[Math.floor(Math.random() * filtered.length)];
-          setCurrentQuote(randomQ);
-          setBackground(getRandomBackground(randomQ.backgroundType as any, randomQ.color, randomQ.imageUrl));
-          if (randomQ.audioUrl) setIsAudioPlaying(true);
-        }
-      } catch (error) {
-        console.error("Error fetching quotes:", error);
-        if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
-          const errInfo = {
-            error: error.message,
-            operationType: 'list',
-            path: 'quotes',
-            authInfo: {
-              userId: auth.currentUser?.uid,
-              email: auth.currentUser?.email,
-              emailVerified: auth.currentUser?.emailVerified,
-              isAnonymous: auth.currentUser?.isAnonymous,
-              tenantId: auth.currentUser?.tenantId,
-              providerInfo: auth.currentUser?.providerData.map(provider => ({
-                providerId: provider.providerId,
-                displayName: provider.displayName,
-                email: provider.email,
-                photoUrl: provider.photoURL
-              })) || []
-            }
-          };
-          console.error('Firestore Error: ', JSON.stringify(errInfo));
-          throw new Error(JSON.stringify(errInfo));
-        }
-        // Fallback
-        const localQuotes = fallbackQuotes.map(q => ({
-            ...q,
-            isApproved: true,
-            createdAt: Date.now(),
-            views: 0,
-            likes: 0,
-            backgroundType: q.backgroundType || 'gradient',
-            slug: q.id
-        })) as Quote[];
-        setQuotes(localQuotes);
-        const randomQ = localQuotes[Math.floor(Math.random() * localQuotes.length)];
-        setCurrentQuote(randomQ);
-        setBackground(getRandomBackground(randomQ.backgroundType as any, randomQ.color, randomQ.imageUrl));
-        if (randomQ.audioUrl) setIsAudioPlaying(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchQuotes();
-  }, [selectedCategory, selectedMood]);
+  const buildFeed = useCallback(() => {
+    if (tab === 'video') return videos;
+    let list = visible;
+    if (filter.category) list = list.filter(q => q.category === filter.category);
+    if (filter.mood) list = list.filter(q => q.mood === filter.mood);
+    const first: Quote[] = [];
+    const pick = (id?: string | null, s?: string) => list.find(q => (id && q.id === id) || (s && (q.slug === s || q.id === s)));
+    const start = pick(startId) || (slug && !filter.category && !filter.mood ? pick(null, slug) : undefined);
+    if (start) first.push(start);
+    else if (!filter.category && !filter.mood && today) first.push(today);
+    return [...first, ...shuffle(list.filter(q => !first.includes(q)))];
+  }, [tab, visible, videos, filter, startId, slug, today]);
 
   useEffect(() => {
-    if (currentQuote?.audioUrl) {
-      setIsAudioPlaying(true);
-    } else {
-      setIsAudioPlaying(false);
-    }
-  }, [currentQuote]);
+    if (loading) return;
+    setFeed(buildFeed());
+    setActive(0);
+    feedRef.current?.scrollTo({ top: 0 });
+  }, [loading, buildFeed]);
 
-  const handleNextQuote = useCallback(() => {
-    if (quotes.length === 0) return;
-    const availableQuotes = quotes.length > 1 ? quotes.filter(q => q.id !== currentQuote?.id) : quotes;
-    const nextQuote = availableQuotes[Math.floor(Math.random() * availableQuotes.length)];
-    setCurrentQuote(nextQuote);
-    setBackground(getRandomBackground(nextQuote.backgroundType as any, nextQuote.color, nextQuote.imageUrl));
-    
-    // Auto-play audio if the next quote has music
-    if (nextQuote.audioUrl) {
-      setIsAudioPlaying(true);
-    } else {
-      setIsAudioPlaying(false);
-    }
-  }, [quotes, currentQuote]);
+  const cur = feed[active];
 
-  // Auto-play logic
+  // ---- vuốt: biết đang ở câu nào, nạp thêm khi gần hết
+  const onScroll = () => {
+    const el = feedRef.current; if (!el) return;
+    const i = Math.round(el.scrollTop / el.clientHeight);
+    if (i !== active) {
+      setActive(i);
+      if (showHint && i > 0) { setShowHint(false); ss.set('ngam_hint'); }
+      if (tab === 'home' && i >= feed.length - 3 && visible.length > 1 && !filter.category && !filter.mood) setFeed(f => [...f, ...shuffle(visible)]);
+      if (i === 4 && !isStandalone() && !localStorage.getItem('ngam_install_seen')) setInstallTip(true);
+    }
+  };
+
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isAutoPlaying) {
-      const delay = Math.floor(Math.random() * (12000 - 8000 + 1) + 8000);
-      interval = setInterval(handleNextQuote, delay);
+    stopSpeak(); setSpeakingId(null);
+    if (cur && cur.id.length > 5 && !viewed.current.has(cur.id)) {
+      viewed.current.add(cur.id);
+      updateDoc(doc(db, 'quotes', cur.id), { views: increment(1) }).catch(() => {});
     }
-    return () => clearInterval(interval);
-  }, [isAutoPlaying, handleNextQuote]);
+    if (cur && tab === 'home' && location.pathname.startsWith('/quote/')) window.history.replaceState(null, '', '/quote/' + (cur.slug || cur.id));
+  }, [cur?.id]);
 
-  const toggleFavorite = async () => {
-    if (!currentQuote) return;
-    const isFav = favorites.some(f => f.id === currentQuote.id);
-    if (isFav) {
-      setFavorites(favorites.filter(f => f.id !== currentQuote.id));
-      showToast('Đã bỏ lưu');
-      try {
-        await updateDoc(doc(db, 'quotes', currentQuote.id), {
-          likes: increment(-1)
-        });
-        
-        if (auth.currentUser) {
-          await deleteDoc(doc(db, 'favorites', `${auth.currentUser.uid}_${currentQuote.id}`));
-        }
-      } catch (error) {
-        if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
-          const errInfo = {
-            error: error.message,
-            operationType: 'update',
-            path: `quotes/${currentQuote.id}`,
-            authInfo: {
-              userId: auth.currentUser?.uid,
-              email: auth.currentUser?.email,
-              emailVerified: auth.currentUser?.emailVerified,
-              isAnonymous: auth.currentUser?.isAnonymous,
-              tenantId: auth.currentUser?.tenantId,
-              providerInfo: auth.currentUser?.providerData.map(provider => ({
-                providerId: provider.providerId,
-                displayName: provider.displayName,
-                email: provider.email,
-                photoUrl: provider.photoURL
-              })) || []
-            }
-          };
-          console.error('Firestore Error: ', JSON.stringify(errInfo));
-          throw new Error(JSON.stringify(errInfo));
-        }
-      }
-    } else {
-      setFavorites([...favorites, currentQuote]);
-      showToast('Đã lưu vào yêu thích');
-      try {
-        await updateDoc(doc(db, 'quotes', currentQuote.id), {
-          likes: increment(1)
-        });
-        
-        if (auth.currentUser) {
-          await setDoc(doc(db, 'favorites', `${auth.currentUser.uid}_${currentQuote.id}`), {
-            userId: auth.currentUser.uid,
-            quoteId: currentQuote.id,
-            createdAt: Date.now()
-          });
-        }
-      } catch (error) {
-        if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
-          const errInfo = {
-            error: error.message,
-            operationType: 'update',
-            path: `quotes/${currentQuote.id}`,
-            authInfo: {
-              userId: auth.currentUser?.uid,
-              email: auth.currentUser?.email,
-              emailVerified: auth.currentUser?.emailVerified,
-              isAnonymous: auth.currentUser?.isAnonymous,
-              tenantId: auth.currentUser?.tenantId,
-              providerInfo: auth.currentUser?.providerData.map(provider => ({
-                providerId: provider.providerId,
-                displayName: provider.displayName,
-                email: provider.email,
-                photoUrl: provider.photoURL
-              })) || []
-            }
-          };
-          console.error('Firestore Error: ', JSON.stringify(errInfo));
-          throw new Error(JSON.stringify(errInfo));
-        }
-      }
+  // tự chuyển câu
+  useEffect(() => {
+    if (!autoplay || tab !== 'home') return;
+    const t = setTimeout(() => { const el = feedRef.current; if (el) el.scrollTo({ top: (active + 1) * el.clientHeight, behavior: 'smooth' }); }, 9000);
+    return () => clearTimeout(t);
+  }, [autoplay, active, tab]);
+
+  // màn chào "Một phút chiêm nghiệm" (một lần mỗi lần vào trang)
+  useEffect(() => { if (intro && !loading) { const t = setTimeout(() => { setIntro(false); ss.set('ngam_intro'); }, 2300); return () => clearTimeout(t); } }, [intro, loading]);
+
+  // Android: giữ lời mời cài ứng dụng
+  useEffect(() => {
+    const h = (e: any) => { e.preventDefault(); deferredPrompt.current = e; };
+    window.addEventListener('beforeinstallprompt', h);
+    return () => window.removeEventListener('beforeinstallprompt', h);
+  }, []);
+
+  // ---- hành động
+  const isLiked = !!cur && liked.includes(cur.id);
+  const isSaved = !!cur && favorites.some(f => f.id === cur.id);
+  const like = () => {
+    if (!cur) return;
+    const on = !isLiked;
+    setLiked(on ? [...liked, cur.id].slice(-2000) : liked.filter(x => x !== cur.id));
+    setLikeDelta(d => ({ ...d, [cur.id]: (d[cur.id] || 0) + (on ? 1 : -1) }));
+    if (cur.id.length > 5) updateDoc(doc(db, 'quotes', cur.id), { likes: increment(on ? 1 : -1) }).catch(() => {});
+  };
+  const save = async () => {
+    if (!cur) return;
+    if (isSaved) { setFavorites(favorites.filter(f => f.id !== cur.id)); showToast('Đã bỏ khỏi sổ tay'); }
+    else { setFavorites([{ ...cur, imageUrl: (cur.imageUrl || '').startsWith('data:') ? '' : cur.imageUrl }, ...favorites].slice(0, 300)); showToast('Đã lưu vào sổ tay'); }
+    if (auth.currentUser && cur.id.length > 5) {
+      const ref = doc(db, 'favorites', `${auth.currentUser.uid}_${cur.id}`);
+      (isSaved ? deleteDoc(ref) : setDoc(ref, { userId: auth.currentUser.uid, quoteId: cur.id, createdAt: Date.now() })).catch(() => {});
     }
   };
-
-  const removeFavorite = (id: string) => {
-    setFavorites(favorites.filter(f => f.id !== id));
+  const listen = () => {
+    if (!cur) return;
+    if (speakingId === cur.id) { stopSpeak(); setSpeakingId(null); return; }
+    if (!canSpeak() || !speak(cur.content, () => setSpeakingId(null))) { showToast('Máy này chưa có giọng đọc tiếng Việt'); return; }
+    setSpeakingId(cur.id);
+  };
+  const linkOf = (q: Quote) => `${window.location.origin}/quote/${q.slug || q.id}`;
+  const shareLink = async () => {
+    if (!cur) return; setSheet('');
+    const url = linkOf(cur);
+    if (navigator.share) { try { await navigator.share({ title: 'NGẪM', text: `“${cur.content}”`, url }); } catch {} }
+    else { try { await navigator.clipboard.writeText(url); showToast('Đã sao chép link'); } catch {} }
+  };
+  const shareImg = async () => {
+    if (!cur) return; setSheet(''); showToast('Đang tạo ảnh...');
+    try { const r = await shareQuoteImage(cur); if (r === 'downloaded') showToast('Đã lưu ảnh'); } catch (e) { console.error(e); }
+  };
+  const copyQuote = async () => {
+    if (!cur) return; setSheet('');
+    try { await navigator.clipboard.writeText(`“${cur.content}” — ${cur.author || 'NGẪM'} (ngam.blog)`); showToast('Đã sao chép câu'); } catch {}
+  };
+  const openVideo = (q: Quote) => { setStartId(null); setTab('video'); setTimeout(() => {
+    const i = videos.findIndex(v => v.id === q.id); const el = feedRef.current;
+    if (el && i > 0) el.scrollTo({ top: i * el.clientHeight });
+  }, 80); };
+  const goHome = () => { setTab('home'); setFilter({}); setStartId(null); if (location.pathname !== '/') navigate('/'); feedRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const doInstall = async () => {
+    localStorage.setItem('ngam_install_seen', '1'); setInstallTip(false);
+    if (deferredPrompt.current) { deferredPrompt.current.prompt(); deferredPrompt.current = null; return; }
+    setSheet('install');
+  };
+  const doPush = async () => {
+    setSheet('');
+    const r = await subscribePush();
+    showToast(r === 'ok' ? 'Mỗi sáng NGẪM sẽ gửi bạn một câu 🌿' : r === 'ios-install' ? 'Trên iPhone, hãy cài NGẪM ra màn hình chính trước' : r === 'denied' ? 'Bạn đã tắt thông báo cho trang này' : 'Máy này chưa hỗ trợ thông báo');
+    if (r === 'ios-install') setSheet('install');
   };
 
-  const handleCopy = async () => {
-    if (!currentQuote) return;
-    try {
-      await navigator.clipboard.writeText(`"${currentQuote.content}" - ${currentQuote.author}`);
-      showToast('Đã sao chép');
-    } catch (err) {
-      showToast('Không thể sao chép');
-    }
-  };
+  const searchResults = useMemo(() => {
+    const t = norm(searchText.trim()); if (t.length < 2) return [];
+    return visible.filter(q => norm(q.content + ' ' + q.author + ' ' + q.category).includes(t)).slice(0, 40);
+  }, [searchText, visible]);
 
-  const handleShare = async () => {
-    if (!currentQuote) return;
-    const shareUrl = `${window.location.origin}/quote/${currentQuote.slug || currentQuote.id}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'NGẪM',
-          text: `"${currentQuote.content}" - ${currentQuote.author}`,
-          url: shareUrl,
-        });
-      } catch (err) {
-        console.log('Error sharing', err);
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        showToast('Đã sao chép link chia sẻ');
-      } catch (err) {
-        handleCopy();
-      }
-    }
-  };
+  if (loading) return (
+    <div className="w-full h-[100dvh] flex flex-col items-center justify-center gap-5 bg-[#FDF8EC]">
+      <img src="/logo-192.png" alt="NGẪM" className="w-28 h-28 rounded-full shadow-lg animate-pulse" />
+      <p className="font-serif italic text-[#2E5E2B]">Một phút chiêm nghiệm</p>
+    </div>
+  );
 
-  if (loading || !currentQuote || !background) {
-    return <Splash />;
-  }
-
-  const isFavorite = favorites.some(f => f.id === currentQuote.id);
-
+  const filterLabel = filter.category || filter.mood;
   return (
-    <main className="relative w-full h-[100dvh] overflow-hidden bg-slate-950">
-      <header className="absolute top-0 left-0 right-0 p-6 z-50 flex justify-between items-center">
-        <div className="flex items-center gap-4">
-          <LogoButton onClick={() => setIsAboutOpen(true)} />
-          <div className="hidden sm:block text-xs font-medium text-white/60 tracking-widest uppercase drop-shadow-md">
-            {new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
-          </div>
+    <main className="relative w-full h-[100dvh] overflow-hidden bg-reu">
+      {/* ---- danh sách vuốt dọc */}
+      <div ref={feedRef} onScroll={onScroll} className="feed">
+        {feed.map((q, i) => (
+          <section key={q.id + '_' + i} className="slide bg-reu">
+            {Math.abs(i - active) <= 2 && (tab === 'video'
+              ? <VideoSlide q={q} active={i === active && !sheet && !isCommentsOpen} muted={muted} setMuted={setMuted} />
+              : <QuoteSlide q={q} active={i === active} today={!!today && q.id === today.id && i === 0 && !filterLabel} musicOn={musicOn} onOpenVideo={openVideo} />)}
+            {i === 0 && showHint && tab === 'home' && feed.length > 1 && (
+              <div className="absolute bottom-24 inset-x-0 flex flex-col items-center text-kem/80 pointer-events-none">
+                <ChevronUp className="w-6 h-6 bob" />
+                <span className="text-[11px] tracking-[0.35em] uppercase">Vuốt lên để đọc tiếp</span>
+              </div>
+            )}
+          </section>
+        ))}
+        {!feed.length && (
+          <section className="slide flex flex-col items-center justify-center text-center px-10 gap-4">
+            <img src={bgOf({ id: 'trong' } as Quote)} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
+            <div className="relative">
+              <Clapperboard className="w-10 h-10 mx-auto text-nang" />
+              <p className="mt-4 font-serif text-xl text-kem">{tab === 'video' ? 'Video của ông Tư và bé Bin đang được làm' : 'Chưa có câu nào ở mục này'}</p>
+              <p className="mt-2 text-sm text-kem/60">{tab === 'video' ? 'Quay lại sau ít hôm nhé.' : 'Thử chọn chủ đề khác.'}</p>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* ---- thanh trên */}
+      <header className="absolute top-0 inset-x-0 z-40 px-4 safe-top pb-2 flex items-center justify-between bg-gradient-to-b from-black/40 to-transparent pointer-events-none">
+        <div className="pointer-events-auto"><LogoButton onClick={() => setAboutOpen(true)} /></div>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button onClick={() => setSheet('search')} className="w-10 h-10 rounded-full bg-black/25 backdrop-blur-md border border-white/15 flex items-center justify-center text-kem" aria-label="Tìm kiếm">
+            <Search className="w-5 h-5" />
+          </button>
+          <UserMenu />
         </div>
-        <UserMenu />
       </header>
+      {filterLabel && tab === 'home' && (
+        <button onClick={() => setFilter({})} className="absolute z-40 left-1/2 -translate-x-1/2 top-[max(64px,calc(env(safe-area-inset-top)+56px))] flex items-center gap-1.5 px-3 py-1 rounded-full bg-la/90 text-kem text-xs font-medium">
+          {cap(filterLabel)} <X className="w-3.5 h-3.5" />
+        </button>
+      )}
 
-      <QuoteDisplay 
-        quote={currentQuote} 
-        background={background}
-        isAudioPlaying={isAudioPlaying}
-        onSwipeLeft={handleNextQuote}
-        onSwipeRight={handleNextQuote}
-      />
+      {/* ---- cột nút bên phải */}
+      {cur && (
+        <ActionRail video={tab === 'video'} liked={isLiked} likes={(cur.likes || 0) + (likeDelta[cur.id] || 0)} saved={isSaved} speaking={speakingId === cur.id}
+          onLike={like} onComment={() => setCommentsOpen(true)} onSave={save} onListen={listen} onShare={() => setSheet('share')} onMore={() => setSheet('more')} />
+      )}
 
-      <Controls 
-        isAutoPlaying={isAutoPlaying}
-        isFavorite={isFavorite}
-        hasAudio={!!currentQuote.audioUrl}
-        isAudioPlaying={isAudioPlaying}
-        onToggleAutoPlay={() => setIsAutoPlaying(!isAutoPlaying)}
-        onToggleFavorite={toggleFavorite}
-        onToggleAudio={() => setIsAudioPlaying(!isAudioPlaying)}
-        onNext={handleNextQuote}
-        onShare={handleShare}
-        onCopy={handleCopy}
-        onOpenFilters={() => setIsFiltersOpen(true)}
-        onOpenFavorites={() => setIsFavoritesOpen(true)}
-        onOpenComments={() => setIsCommentsOpen(true)}
-        onReport={() => setIsReportOpen(true)}
-      />
+      {/* ---- thanh dưới */}
+      <nav className="absolute bottom-0 inset-x-0 z-40 bg-gradient-to-t from-black/70 via-black/40 to-transparent pt-6 safe-bottom">
+        <div className="grid grid-cols-5 items-end text-kem/75 text-[11px] font-medium">
+          <TabBtn icon={<Home className="w-6 h-6" />} label="Hôm nay" on={tab === 'home' && !filterLabel} onClick={goHome} />
+          <TabBtn icon={<Compass className="w-6 h-6" />} label="Khám phá" on={!!filterLabel && tab === 'home'} onClick={() => setSheet('explore')} />
+          <div className="flex justify-center pb-1">
+            <button onClick={() => (user ? setPostOpen(true) : setSheet('login'))} aria-label="Đăng câu của bạn"
+              className="w-14 h-10 rounded-2xl bg-kem text-reu flex items-center justify-center shadow-lg active:scale-95 border-2 border-nang">
+              <Plus className="w-6 h-6" strokeWidth={2.6} />
+            </button>
+          </div>
+          <TabBtn icon={<Clapperboard className="w-6 h-6" />} label="Video" on={tab === 'video'} onClick={() => { setStartId(null); setTab('video'); }} />
+          <TabBtn icon={<BookOpen className="w-6 h-6" />} label="Sổ tay" on={sheet === 'sotay'} onClick={() => setSheet('sotay')} />
+        </div>
+      </nav>
 
-      <FilterSheet 
-        isOpen={isFiltersOpen}
-        onClose={() => setIsFiltersOpen(false)}
-        selectedCategory={selectedCategory}
-        selectedMood={selectedMood}
-        onSelectCategory={setSelectedCategory}
-        onSelectMood={setSelectedMood}
-      />
-
-      <FavoritesList 
-        isOpen={isFavoritesOpen}
-        onClose={() => setIsFavoritesOpen(false)}
-        favorites={favorites}
-        onRemoveFavorite={removeFavorite}
-        onSelectQuote={(quote) => {
-          setCurrentQuote(quote);
-          setBackground(getRandomBackground(quote.backgroundType as any, quote.color, quote.imageUrl));
-        }}
-      />
-
-      <CommentsSheet
-        isOpen={isCommentsOpen}
-        onClose={() => setIsCommentsOpen(false)}
-        quoteId={currentQuote.id}
-      />
-
-      <AboutSheet isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
-      <ReportSheet quote={currentQuote} isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} onDone={showToast} />
-
-      {toast && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 bg-white/20 backdrop-blur-md border border-white/20 text-white px-4 py-2 rounded-full text-sm font-medium shadow-xl animate-in fade-in slide-in-from-top-4">
-          {toast}
+      {installTip && (
+        <div className="absolute z-40 left-3 right-16 bottom-24 flex items-center gap-3 p-3 rounded-2xl bg-reu-2/95 border border-white/10 shadow-xl fade-in">
+          <img src="/logo-96.png" alt="" className="w-10 h-10 rounded-full" />
+          <button onClick={doInstall} className="flex-1 text-left text-sm"><b>Cài NGẪM lên màn hình chính</b><br /><span className="text-kem/60 text-xs">Mở nhanh như một ứng dụng</span></button>
+          <button onClick={() => { setInstallTip(false); localStorage.setItem('ngam_install_seen', '1'); }} className="p-1 text-kem/50" aria-label="Đóng"><X className="w-4 h-4" /></button>
         </div>
       )}
+
+      {/* ---- màn chào */}
+      {intro && (
+        <div className="absolute inset-0 z-[80] flex flex-col items-center justify-center gap-5 bg-reu/95 transition-opacity" onClick={() => { setIntro(false); ss.set('ngam_intro'); }}>
+          <img src="/logo-192.png" alt="NGẪM" className="w-24 h-24 rounded-full shadow-xl fade-in" />
+          <p className="font-serif text-2xl text-kem fade-in">Một phút chiêm nghiệm</p>
+          <p className="text-xs tracking-[0.3em] uppercase text-nang/80 fade-in">ngam.blog</p>
+        </div>
+      )}
+
+      {toast && <div className="absolute z-[90] top-20 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-black/70 text-kem text-sm shadow-xl whitespace-nowrap">{toast}</div>}
+
+      {/* ---- các bảng */}
+      <Sheet isOpen={sheet === 'explore'} onClose={() => setSheet('')} title="Khám phá">
+        <h3 className="text-xs uppercase tracking-widest text-kem/50 mb-3">Chủ đề</h3>
+        <div className="flex flex-wrap gap-2">
+          {CATS.map(c => <button key={c} onClick={() => { setTab('home'); setStartId(null); setFilter({ category: c }); setSheet(''); }}
+            className={`px-3.5 py-2 rounded-full text-sm border ${filter.category === c ? 'bg-kem text-reu border-kem' : 'border-white/15 bg-white/5'}`}>{c}</button>)}
+        </div>
+        <h3 className="text-xs uppercase tracking-widest text-kem/50 mt-6 mb-3">Tâm trạng</h3>
+        <div className="flex flex-wrap gap-2">
+          {MOODS.map(m => <button key={m} onClick={() => { setTab('home'); setStartId(null); setFilter({ mood: m }); setSheet(''); }}
+            className={`px-3.5 py-2 rounded-full text-sm border ${filter.mood === m ? 'bg-kem text-reu border-kem' : 'border-white/15 bg-white/5'}`}>{m}</button>)}
+        </div>
+        {filterLabel && <button onClick={() => { setFilter({}); setSheet(''); }} className="mt-6 w-full py-3 rounded-full border border-white/20 text-sm">Bỏ lọc, xem tất cả</button>}
+      </Sheet>
+
+      <Sheet isOpen={sheet === 'search'} onClose={() => setSheet('')} title="Tìm câu" tall>
+        <input autoFocus value={searchText} onChange={e => setSearchText(e.target.value)} placeholder="Gõ vài chữ, ví dụ: mẹ, tiền, im lặng..."
+          className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/10 outline-none focus:border-nang/60 text-kem placeholder:text-kem/40 select-text" />
+        <div className="mt-3">
+          {searchResults.map(q => (
+            <button key={q.id} onClick={() => { setFilter({}); setTab('home'); setStartId(q.id); setSheet(''); }} className="w-full text-left py-3 border-b border-white/5">
+              <p className="font-serif text-[15px] leading-snug line-clamp-2">“{q.content}”</p>
+              <p className="text-xs text-kem/50 mt-1">{q.author} · {cap(q.category)}</p>
+            </button>
+          ))}
+          {searchText.trim().length >= 2 && !searchResults.length && <p className="text-sm text-kem/50 py-6 text-center">Chưa tìm thấy câu nào.</p>}
+        </div>
+      </Sheet>
+
+      <Sheet isOpen={sheet === 'share'} onClose={() => setSheet('')} title="Chia sẻ">
+        <SheetItem icon={<ImageDown className="w-5 h-5 text-nang" />} label="Lưu ảnh câu này" hint="Ảnh đẹp có logo NGẪM để đăng Facebook, Zalo" onClick={shareImg} />
+        <SheetItem icon={<Link2 className="w-5 h-5" />} label="Gửi link" hint="Mở đúng câu này khi bạn bè bấm vào" onClick={shareLink} />
+        <SheetItem icon={<Copy className="w-5 h-5" />} label="Sao chép câu" onClick={copyQuote} />
+      </Sheet>
+
+      <Sheet isOpen={sheet === 'more'} onClose={() => setSheet('')} title="Thêm">
+        {tab === 'home' && <SheetItem icon={<Repeat className={`w-5 h-5 ${autoplay ? 'text-nang' : ''}`} />} label={autoplay ? 'Tắt tự chuyển câu' : 'Tự chuyển câu'} hint="Mỗi câu dừng khoảng 9 giây" onClick={() => { setAutoplay(!autoplay); setSheet(''); }} />}
+        {cur?.audioUrl && tab === 'home' && <SheetItem icon={<Music className={`w-5 h-5 ${musicOn ? 'text-nang' : ''}`} />} label={musicOn ? 'Tắt nhạc nền' : 'Bật nhạc nền'} onClick={() => { setMusicOn(!musicOn); setSheet(''); }} />}
+        {pushSupported() && <SheetItem icon={<Bell className="w-5 h-5" />} label="Nhận câu ngẫm mỗi sáng" hint="Thông báo nhẹ nhàng, mỗi ngày một câu" onClick={doPush} />}
+        {!isStandalone() && <SheetItem icon={<Smartphone className="w-5 h-5" />} label="Cài NGẪM lên màn hình chính" onClick={() => { setSheet(''); doInstall(); }} />}
+        <SheetItem icon={<Info className="w-5 h-5" />} label="Giới thiệu NGẪM" onClick={() => { setSheet(''); setAboutOpen(true); }} />
+        <SheetItem icon={<Flag className="w-5 h-5" />} label="Báo cáo câu này" danger onClick={() => { setSheet(''); setReportOpen(true); }} />
+      </Sheet>
+
+      <Sheet isOpen={sheet === 'sotay'} onClose={() => setSheet('')} title="Sổ tay của bạn" tall>
+        {!favorites.length && <p className="text-sm text-kem/60 py-8 text-center">Bấm biểu tượng 🔖 ở câu bạn thích để lưu vào đây.</p>}
+        {favorites.map(q => (
+          <div key={q.id} className="flex items-start gap-3 py-3 border-b border-white/5">
+            <button onClick={() => { setFilter({}); setTab('home'); setStartId(q.id); setSheet(''); }} className="flex-1 text-left">
+              <p className="font-serif text-[15px] leading-snug line-clamp-3">“{q.content}”</p>
+              <p className="text-xs text-kem/50 mt-1">{q.author}</p>
+            </button>
+            <button onClick={() => setFavorites(favorites.filter(f => f.id !== q.id))} className="p-2 text-kem/40" aria-label="Xoá"><Trash2 className="w-4 h-4" /></button>
+          </div>
+        ))}
+      </Sheet>
+
+      <Sheet isOpen={sheet === 'login'} onClose={() => setSheet('')} title="Đăng câu của bạn">
+        <p className="text-sm text-kem/75 leading-relaxed">Đăng nhập bằng Google để chia sẻ câu ngẫm của riêng bạn với mọi người. Câu được hiện ngay sau khi qua bộ lọc của NGẪM.</p>
+        <button onClick={async () => { if (await loginGoogle()) { setSheet(''); setPostOpen(true); } }} className="mt-5 w-full py-3 rounded-full bg-kem text-reu font-semibold">Đăng nhập bằng Google</button>
+      </Sheet>
+
+      <Sheet isOpen={sheet === 'install'} onClose={() => setSheet('')} title="Cài NGẪM lên điện thoại">
+        {isIOS() ? (
+          <ol className="text-sm text-kem/85 space-y-3 list-decimal pl-5 leading-relaxed">
+            <li>Mở trang này bằng <b>Safari</b>.</li>
+            <li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên đi lên) ở thanh dưới.</li>
+            <li>Chọn <b>Thêm vào MH chính</b> (Add to Home Screen), rồi bấm <b>Thêm</b>.</li>
+            <li>Mở NGẪM từ biểu tượng mới trên màn hình chính.</li>
+          </ol>
+        ) : (
+          <ol className="text-sm text-kem/85 space-y-3 list-decimal pl-5 leading-relaxed">
+            <li>Bấm nút <b>⋮</b> ở góc trên của Chrome.</li>
+            <li>Chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.</li>
+          </ol>
+        )}
+      </Sheet>
+
+      {cur && <CommentsSheet isOpen={isCommentsOpen} onClose={() => setCommentsOpen(false)} quoteId={cur.id} />}
+      {cur && <ReportSheet quote={cur} isOpen={isReportOpen} onClose={() => setReportOpen(false)} onDone={showToast} />}
+      <AboutSheet isOpen={isAboutOpen} onClose={() => setAboutOpen(false)} />
+      <PostQuoteModal isOpen={isPostOpen} onClose={() => setPostOpen(false)} />
     </main>
+  );
+}
+
+function TabBtn({ icon, label, on, onClick }: { icon: React.ReactNode; label: string; on?: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={`flex flex-col items-center gap-0.5 pb-1 ${on ? 'text-kem' : ''}`}>
+      <span className={on ? 'text-nang' : ''}>{icon}</span>
+      <span>{label}</span>
+    </button>
   );
 }

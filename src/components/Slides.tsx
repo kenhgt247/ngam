@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react';
+import ReactPlayer from 'react-player';
+import { Heart, MessageCircle, Bookmark, Headphones, Share2, MoreHorizontal, Play, Volume2, VolumeX, Pause, Sun } from 'lucide-react';
+import { Quote } from '../types';
+import { bgOf, cap, authorOf, todayLabel } from '../utils/feed';
+
+const sizeFor = (t: string) => (t.length < 60 ? 'text-[30px] sm:text-5xl' : t.length < 120 ? 'text-[26px] sm:text-4xl' : t.length < 200 ? 'text-[22px] sm:text-3xl' : 'text-[19px] sm:text-2xl');
+
+/** Một câu ngẫm tràn màn hình */
+export function QuoteSlide({ q, active, today, musicOn, onOpenVideo }: { q: Quote; active: boolean; today?: boolean; musicOn: boolean; onOpenVideo?: (q: Quote) => void }) {
+  const isYT = (u?: string) => !!u && ReactPlayer.canPlay(u);
+  return (
+    <div className="absolute inset-0">
+      <img src={bgOf(q)} alt="" className="absolute inset-0 w-full h-full object-cover" referrerPolicy="no-referrer" draggable={false} />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-black/60" />
+      <div className="absolute inset-0 flex flex-col items-center justify-center pl-7 pr-20 sm:px-24 pt-24 pb-36 text-center">
+        <div key={q.id + (active ? 'a' : '')} className={active ? 'fade-in w-full max-w-3xl' : 'w-full max-w-3xl'}>
+          {today && (
+            <div className="inline-flex items-center gap-1.5 mb-5 px-3 py-1 rounded-full bg-nang/20 border border-nang/40 text-nang text-xs font-semibold tracking-wide">
+              <Sun className="w-3.5 h-3.5" /> Câu ngẫm hôm nay · {todayLabel()}
+            </div>
+          )}
+          <div className="font-serif text-nang/70 text-7xl leading-none h-10 select-none">“</div>
+          <p className={`font-serif font-medium text-kem leading-[1.5] text-shadow ${sizeFor(q.content)}`}>{q.content}</p>
+          <p className="mt-6 text-[13px] tracking-[0.3em] uppercase text-kem/75 text-shadow">{authorOf(q)}</p>
+          <p className="mt-2 text-[11px] text-kem/55">{[cap(q.category), cap(q.mood)].filter(Boolean).join(' · ')}</p>
+          {q.videoUrl && onOpenVideo && (
+            <button onClick={() => onOpenVideo(q)} className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-la/90 text-kem text-sm font-medium shadow-lg active:scale-95">
+              <Play className="w-4 h-4" fill="currentColor" /> Xem video ông Tư &amp; Bin
+            </button>
+          )}
+        </div>
+      </div>
+      {active && musicOn && isYT(q.audioUrl) && (
+        <div className="hidden"><ReactPlayer url={q.audioUrl} playing loop volume={0.5} width="0" height="0" playsinline
+          config={{ youtube: { playerVars: { autoplay: 1, controls: 0 } } } as any} /></div>
+      )}
+    </div>
+  );
+}
+
+/** Một video tràn màn hình, tự phát khi đang xem */
+export function VideoSlide({ q, active, muted, setMuted }: { q: Quote; active: boolean; muted: boolean; setMuted: (m: boolean) => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [flash, setFlash] = useState<'' | 'play' | 'pause' | 'sound'>('');
+  useEffect(() => {
+    const v = ref.current; if (!v) return;
+    if (active) {
+      v.muted = muted;
+      v.play().then(() => setPaused(false)).catch(() => { v.muted = true; setMuted(true); v.play().catch(() => setPaused(true)); });
+    } else { v.pause(); try { v.currentTime = 0; } catch {} }
+  }, [active]);
+  useEffect(() => { if (ref.current) ref.current.muted = muted; }, [muted]);
+  const tap = () => {
+    const v = ref.current; if (!v) return;
+    if (muted) { setMuted(false); v.muted = false; v.play().catch(() => {}); setFlash('sound'); }
+    else if (v.paused) { v.play().catch(() => {}); setPaused(false); setFlash('play'); }
+    else { v.pause(); setPaused(true); setFlash('pause'); }
+    setTimeout(() => setFlash(''), 700);
+  };
+  return (
+    <div className="absolute inset-0 bg-black" onClick={tap}>
+      <video ref={ref} src={q.videoUrl} poster={q.thumbUrl} playsInline loop muted={muted} preload={active ? 'auto' : 'metadata'}
+        className="absolute inset-0 w-full h-full object-contain" />
+      <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+      {muted && active && (
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-2 rounded-full bg-black/50 text-kem text-sm pointer-events-none">
+          <VolumeX className="w-4 h-4" /> Chạm để bật tiếng
+        </div>
+      )}
+      {(paused || flash) && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="w-20 h-20 rounded-full bg-black/40 flex items-center justify-center text-kem">
+            {flash === 'sound' ? <Volume2 className="w-9 h-9" /> : flash === 'pause' || paused ? <Pause className="w-9 h-9" fill="currentColor" /> : <Play className="w-9 h-9" fill="currentColor" />}
+          </div>
+        </div>
+      )}
+      <div className="absolute left-4 right-20 bottom-28 text-left pointer-events-none">
+        <p className="text-sm font-semibold text-kem">NGẪM · ông Tư &amp; bé Bin</p>
+        <p className="mt-1 font-serif text-[15px] leading-snug text-kem/90 line-clamp-3">“{q.content}”</p>
+      </div>
+    </div>
+  );
+}
+
+function RailBtn({ icon, label, onClick, on }: { icon: React.ReactNode; label?: string; onClick: () => void; on?: boolean }) {
+  return (
+    <button onClick={e => { e.stopPropagation(); onClick(); }} className={`flex flex-col items-center gap-1 active:scale-90 transition-transform ${on ? 'text-nang' : 'text-kem'}`}>
+      <span className="w-11 h-11 rounded-full bg-black/25 backdrop-blur-sm flex items-center justify-center drop-shadow">{icon}</span>
+      {label !== undefined && <span className="text-[11px] font-medium text-kem/90 text-shadow">{label}</span>}
+    </button>
+  );
+}
+
+const short = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.0', '') + 'k' : String(n));
+
+/** Cột nút dọc bên phải kiểu TikTok */
+export function ActionRail(p: { liked: boolean; likes: number; saved: boolean; speaking?: boolean; video?: boolean;
+  onLike: () => void; onComment: () => void; onSave: () => void; onListen?: () => void; onShare: () => void; onMore: () => void }) {
+  return (
+    <div className="absolute right-2.5 bottom-28 z-30 flex flex-col items-center gap-4">
+      <RailBtn on={p.liked} icon={<Heart className={`w-6 h-6 ${p.liked ? 'text-rose-400' : ''}`} fill={p.liked ? 'currentColor' : 'none'} />} label={short(Math.max(0, p.likes))} onClick={p.onLike} />
+      <RailBtn icon={<MessageCircle className="w-6 h-6" />} label="Bình luận" onClick={p.onComment} />
+      <RailBtn on={p.saved} icon={<Bookmark className="w-6 h-6" fill={p.saved ? 'currentColor' : 'none'} />} label="Lưu" onClick={p.onSave} />
+      {!p.video && p.onListen && <RailBtn on={p.speaking} icon={<Headphones className="w-6 h-6" />} label="Nghe" onClick={p.onListen} />}
+      <RailBtn icon={<Share2 className="w-6 h-6" />} label="Chia sẻ" onClick={p.onShare} />
+      <RailBtn icon={<MoreHorizontal className="w-6 h-6" />} onClick={p.onMore} />
+    </div>
+  );
+}

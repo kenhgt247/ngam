@@ -88,6 +88,20 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    match /cau_hinh/{docId} {
+      // cấu hình công khai (khoá công khai cho thông báo)
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /push_subs/{subId} {
+      // đăng ký nhận câu ngẫm mỗi sáng: ai cũng đăng ký được, chỉ admin đọc
+      allow create, update: if request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'createdAt'])
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.size() < 1000
+        && request.resource.data.endpoint.matches('https://.*');
+      allow read, delete: if isAdmin();
+    }
+
     match /favorites/{favoriteId} {
       // Users can only read, create, delete their own favorites
       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;

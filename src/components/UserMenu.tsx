@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { LogIn, LogOut, Plus, User as UserIcon } from 'lucide-react';
+import { LogIn, LogOut, User as UserIcon } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { useAuth } from '../hooks/useAuth';
-import { PostQuoteModal } from './PostQuoteModal';
 import { Link } from 'react-router-dom';
 
 export function UserMenu() {
   const { user, dbUser } = useAuth();
-  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleLogin = async () => {
@@ -35,15 +33,8 @@ export function UserMenu() {
         {user ? (
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setIsPostModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 rounded-full text-white text-sm font-medium transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Đăng câu nói</span>
-            </button>
-            <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="w-8 h-8 rounded-full overflow-hidden border border-white/20 focus:outline-none focus:ring-2 focus:ring-white/50"
+              className="w-9 h-9 rounded-full overflow-hidden border-2 border-kem/40 focus:outline-none focus:ring-2 focus:ring-white/50"
             >
               {user.photoURL ? (
                 <img src={user.photoURL} alt={user.displayName || 'User'} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
@@ -57,7 +48,7 @@ export function UserMenu() {
         ) : (
           <button
             onClick={handleLogin}
-            className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 rounded-full text-white text-sm font-medium transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-black/25 backdrop-blur-md border border-white/20 rounded-full text-kem text-sm font-medium"
           >
             <LogIn className="w-4 h-4" />
             <span>Đăng nhập</span>
@@ -65,7 +56,7 @@ export function UserMenu() {
         )}
 
         {isMenuOpen && user && (
-          <div className="absolute right-0 mt-2 w-48 bg-slate-900/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2">
+          <div className="absolute right-0 mt-2 w-48 bg-reu-2/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2">
             <div className="px-4 py-3 border-b border-white/10">
               <p className="text-sm font-medium text-white truncate">{user.displayName}</p>
               <p className="text-xs text-white/50 truncate">{user.email}</p>
@@ -100,11 +91,10 @@ export function UserMenu() {
           </div>
         )}
       </div>
-
-      <PostQuoteModal 
-        isOpen={isPostModalOpen} 
-        onClose={() => setIsPostModalOpen(false)} 
-      />
     </>
   );
+}
+
+export async function loginGoogle() {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); return true; } catch (e) { console.error('Login error:', e); return false; }
 }
