@@ -5,7 +5,6 @@ import { auth } from '../lib/firebase';
 import { Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import QuotesManager from './admin/QuotesManager';
-import AIGenerator from './admin/AIGenerator';
 
 // Simple Admin Dashboard
 function Dashboard() {
@@ -16,10 +15,6 @@ function Dashboard() {
         <Link to="/admin/quotes" className="p-6 bg-white rounded-xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
           <h2 className="text-lg font-semibold text-slate-800">Quản lý Quotes</h2>
           <p className="text-slate-500 text-sm mt-2">Thêm, sửa, xoá và duyệt câu nói.</p>
-        </Link>
-        <Link to="/admin/ai" className="p-6 bg-white rounded-xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
-          <h2 className="text-lg font-semibold text-slate-800">AI Generator</h2>
-          <p className="text-slate-500 text-sm mt-2">Tạo câu nói mới bằng AI.</p>
         </Link>
       </div>
     </div>
@@ -50,14 +45,7 @@ export default function AdminPage() {
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
         <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 text-center max-w-sm w-full">
           <div className="flex justify-center mb-4">
-            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-slate-900 shadow-lg" title="NGẪM">
-              <svg viewBox="0 0 100 100" className="w-7 h-7 text-white" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M25 75C25 75 35 45 50 45C65 45 75 75 75 75" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M35 55C35 55 42 35 50 35C58 35 65 55 65 55" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-                <circle cx="50" cy="22" r="6" fill="currentColor"/>
-                <path d="M15 50C15 50 25 20 50 20C75 20 85 50 85 50" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 8" opacity="0.5"/>
-              </svg>
-            </div>
+            <img src="/logo-192.png" alt="NGẪM" className="w-20 h-20 rounded-full shadow-lg" />
           </div>
           <h1 className="text-2xl font-serif font-bold text-slate-900 mb-2">Admin</h1>
           <p className="text-slate-500 mb-8">Đăng nhập để quản trị nội dung</p>
@@ -105,13 +93,6 @@ export default function AdminPage() {
       >
         Quản lý Quotes
       </Link>
-      <Link 
-        to="/admin/ai" 
-        onClick={() => setIsMobileMenuOpen(false)}
-        className={`block px-4 py-2 rounded-lg font-medium ${location.pathname === '/admin/ai' ? 'bg-slate-100 text-slate-900' : 'text-slate-700 hover:bg-slate-50'}`}
-      >
-        AI Generator
-      </Link>
     </>
   );
 
@@ -120,14 +101,7 @@ export default function AdminPage() {
       {/* Mobile Header */}
       <div className="md:hidden bg-white border-b border-slate-200 p-4 flex justify-between items-center sticky top-0 z-20">
         <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-900 shadow-sm" title="NGẪM">
-            <svg viewBox="0 0 100 100" className="w-5 h-5 text-white" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M25 75C25 75 35 45 50 45C65 45 75 75 75 75" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M35 55C35 55 42 35 50 35C58 35 65 55 65 55" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-              <circle cx="50" cy="22" r="6" fill="currentColor"/>
-              <path d="M15 50C15 50 25 20 50 20C75 20 85 50 85 50" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 8" opacity="0.5"/>
-            </svg>
-          </div>
+          <img src="/logo-96.png" alt="NGẪM" className="w-8 h-8 rounded-full shadow-sm" />
           <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Admin</span>
         </div>
         <button 
@@ -145,14 +119,7 @@ export default function AdminPage() {
         fixed md:sticky top-[73px] md:top-0 h-[calc(100vh-73px)] md:h-screen z-10
       `}>
         <div className="hidden md:flex items-center gap-3 p-6 border-b border-slate-100">
-          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 shadow-sm" title="NGẪM">
-            <svg viewBox="0 0 100 100" className="w-6 h-6 text-white" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M25 75C25 75 35 45 50 45C65 45 75 75 75 75" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M35 55C35 55 42 35 50 35C58 35 65 55 65 55" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-              <circle cx="50" cy="22" r="6" fill="currentColor"/>
-              <path d="M15 50C15 50 25 20 50 20C75 20 85 50 85 50" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 8" opacity="0.5"/>
-            </svg>
-          </div>
+          <img src="/logo-96.png" alt="NGẪM" className="w-10 h-10 rounded-full shadow-sm" />
           <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Admin Panel</span>
         </div>
         <nav className="flex-1 p-4 space-y-1">
@@ -176,7 +143,6 @@ export default function AdminPage() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/quotes" element={<QuotesManager />} />
-          <Route path="/ai" element={<AIGenerator />} />
         </Routes>
       </main>
     </div>

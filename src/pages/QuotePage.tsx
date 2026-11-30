@@ -8,6 +8,7 @@ import { getRandomBackground } from '../utils/backgrounds';
 import { Quote } from '../types';
 import { UserMenu } from '../components/UserMenu';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { Splash, LogoButton, AboutSheet } from '../components/Brand';
 
 export default function QuotePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -16,6 +17,7 @@ export default function QuotePage() {
   const [background, setBackground] = useState<{type: string, value: string} | null>(null);
   const [loading, setLoading] = useState(true);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   useEffect(() => {
     const fetchQuote = async () => {
@@ -78,7 +80,7 @@ export default function QuotePage() {
   }, [slug]);
 
   if (loading) {
-    return <div className="w-full h-[100dvh] bg-slate-950 flex items-center justify-center text-white">Đang tải...</div>;
+    return <Splash />;
   }
 
   if (!quote || !background) {
@@ -99,9 +101,9 @@ export default function QuotePage() {
           <ArrowLeft className="w-5 h-5" />
           <span className="font-medium text-sm hidden sm:inline">Quay lại</span>
         </button>
-        <h1 className="font-serif text-xl font-bold tracking-widest text-white/90 drop-shadow-md absolute left-1/2 -translate-x-1/2 pointer-events-auto">
-          NGAM.VN
-        </h1>
+        <div className="absolute left-1/2 -translate-x-1/2">
+          <LogoButton onClick={() => setIsAboutOpen(true)} />
+        </div>
         <div className="pointer-events-auto">
           <UserMenu />
         </div>
@@ -123,6 +125,8 @@ export default function QuotePage() {
           <span>Bình luận</span>
         </button>
       </div>
+
+      <AboutSheet isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
 
       <CommentsSheet
         isOpen={isCommentsOpen}
