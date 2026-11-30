@@ -1,0 +1,31 @@
+// Chụp ảnh màn hình trang (chạy trên máy kiểm tra GitHub, không nằm trong trang web)
+import { chromium, devices } from 'playwright';
+const base = 'http://localhost:4173';
+const out = 'shots/';
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'vi-VN' });
+const page = await ctx.newPage();
+const logs = [];
+page.on('console', m => logs.push(`[${m.type()}] ${m.text()}`));
+page.on('pageerror', e => logs.push('[pageerror] ' + e.message));
+const shot = async n => { await page.waitForTimeout(900); await page.screenshot({ path: out + n + '.png' }); };
+const step = async (n, fn) => { try { await fn(); await shot(n); } catch (e) { logs.push(`[step ${n}] ${e.message}`); } };
+
+await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(3500); await shot('01_chao');
+await page.waitForTimeout(3000); await shot('02_hom_nay');
+await step('03_vuot', async () => { await page.evaluate(() => { const f = document.querySelector('.feed'); f.scrollTo({ top: f.clientHeight }); }); await page.waitForTimeout(1200); });
+await step('04_vuot2', async () => { await page.evaluate(() => { const f = document.querySelector('.feed'); f.scrollTo({ top: f.clientHeight * 2 }); }); await page.waitForTimeout(1200); });
+await step('05_kham_pha', async () => { await page.getByText('Khám phá', { exact: true }).last().click(); });
+await step('06_loc', async () => { await page.getByRole('button', { name: 'Cô đơn' }).click(); await page.waitForTimeout(1200); });
+await step('07_chia_se', async () => { await page.getByText('Chia sẻ', { exact: true }).last().click(); });
+await page.keyboard.press('Escape'); await page.mouse.click(195, 80); await page.waitForTimeout(600);
+await step('08_them', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.locator('button:has(svg.lucide-ellipsis), button:has(svg.lucide-more-horizontal)').last().click(); });
+await step('09_tim', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.getByLabel('Tìm kiếm').click(); await page.keyboard.type('mẹ'); });
+await step('10_so_tay', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.getByText('Sổ tay', { exact: true }).last().click(); });
+await step('11_dang', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.getByLabel('Đăng câu của bạn').click(); });
+await step('12_video', async () => { await page.goto(base + '/video', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(5000); });
+await step('14_desktop', async () => { await page.setViewportSize({ width: 1280, height: 800 }); await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); });
+const fs = await import('fs');
+fs.writeFileSync(out + 'console.txt', logs.join('\n'));
+await browser.close();

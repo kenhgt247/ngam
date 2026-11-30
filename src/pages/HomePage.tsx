@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { collection, query, where, getDocs, limit, updateDoc, doc, increment, setDoc, deleteDoc } from 'firebase/firestore';
 import { Home, Compass, Plus, Clapperboard, BookOpen, Search, X, Link2, ImageDown, Copy, Repeat, Music, Flag, Smartphone, Info, ChevronUp, Bell, Trash2 } from 'lucide-react';
@@ -394,7 +394,7 @@ export default function HomePage() {
   );
 }
 
-function TabBtn({ icon, label, on, onClick }: { icon: React.ReactNode; label: string; on?: boolean; onClick: () => void }) {
+function TabBtn({ icon, label, on, onClick }: { icon: ReactNode; label: string; on?: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick} className={`flex flex-col items-center gap-0.5 pb-1 ${on ? 'text-kem' : ''}`}>
       <span className={on ? 'text-nang' : ''}>{icon}</span>

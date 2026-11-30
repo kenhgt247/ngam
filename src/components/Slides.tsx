@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, ReactNode } from 'react';
 import ReactPlayer from 'react-player';
 import { Heart, MessageCircle, Bookmark, Headphones, Share2, MoreHorizontal, Play, Volume2, VolumeX, Pause, Sun } from 'lucide-react';
 import { Quote } from '../types';
@@ -84,7 +84,7 @@ export function VideoSlide({ q, active, muted, setMuted }: { q: Quote; active: b
   );
 }
 
-function RailBtn({ icon, label, onClick, on }: { icon: React.ReactNode; label?: string; onClick: () => void; on?: boolean }) {
+function RailBtn({ icon, label, onClick, on }: { icon: ReactNode; label?: string; onClick: () => void; on?: boolean }) {
   return (
     <button onClick={e => { e.stopPropagation(); onClick(); }} className={`flex flex-col items-center gap-1 active:scale-90 transition-transform ${on ? 'text-nang' : 'text-kem'}`}>
       <span className="w-11 h-11 rounded-full bg-black/25 backdrop-blur-sm flex items-center justify-center drop-shadow">{icon}</span>
