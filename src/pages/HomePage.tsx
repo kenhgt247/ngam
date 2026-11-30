@@ -209,6 +209,9 @@ export default function HomePage() {
     if (r === 'ios-install') setSheet('install');
   };
 
+  const counts = useMemo(() => { const m: Record<string, number> = {}; for (const q of visible) { for (const k of ['category', 'mood'] as const) { const key = k + ':' + norm((q as any)[k] || ''); m[key] = (m[key] || 0) + 1; } } return m; }, [visible]);
+  const count = (v: string, k: 'category' | 'mood') => counts[k + ':' + norm(v)] || 0;
+
   const searchResults = useMemo(() => {
     const t = norm(searchText.trim()); if (t.length < 2) return [];
     return visible.filter(q => norm(q.content + ' ' + q.author + ' ' + q.category).includes(t)).slice(0, 40);
@@ -312,13 +315,13 @@ export default function HomePage() {
       <Sheet isOpen={sheet === 'explore'} onClose={() => setSheet('')} title="Khám phá">
         <h3 className="text-xs uppercase tracking-widest text-kem/50 mb-3">Chủ đề</h3>
         <div className="flex flex-wrap gap-2">
-          {CATS.map(c => <button key={c} onClick={() => { setTab('home'); setStartId(null); setFilter({ category: c }); setSheet(''); }}
-            className={`px-3.5 py-2 rounded-full text-sm border ${filter.category === c ? 'bg-kem text-reu border-kem' : 'border-white/15 bg-white/5'}`}>{c}</button>)}
+          {CATS.filter(c => count(c, 'category')).map(c => <button key={c} onClick={() => { setTab('home'); setStartId(null); setFilter({ category: c }); setSheet(''); }}
+            className={`px-3.5 py-2 rounded-full text-sm border ${filter.category === c ? 'bg-kem text-reu border-kem' : 'border-white/15 bg-white/5'}`}>{c} <span className="opacity-50 text-xs">{count(c, 'category')}</span></button>)}
         </div>
         <h3 className="text-xs uppercase tracking-widest text-kem/50 mt-6 mb-3">Tâm trạng</h3>
         <div className="flex flex-wrap gap-2">
-          {MOODS.map(m => <button key={m} onClick={() => { setTab('home'); setStartId(null); setFilter({ mood: m }); setSheet(''); }}
-            className={`px-3.5 py-2 rounded-full text-sm border ${filter.mood === m ? 'bg-kem text-reu border-kem' : 'border-white/15 bg-white/5'}`}>{m}</button>)}
+          {MOODS.filter(m => count(m, 'mood')).map(m => <button key={m} onClick={() => { setTab('home'); setStartId(null); setFilter({ mood: m }); setSheet(''); }}
+            className={`px-3.5 py-2 rounded-full text-sm border ${filter.mood === m ? 'bg-kem text-reu border-kem' : 'border-white/15 bg-white/5'}`}>{m} <span className="opacity-50 text-xs">{count(m, 'mood')}</span></button>)}
         </div>
         {filterLabel && <button onClick={() => { setFilter({}); setSheet(''); }} className="mt-6 w-full py-3 rounded-full border border-white/20 text-sm">Bỏ lọc, xem tất cả</button>}
       </Sheet>
