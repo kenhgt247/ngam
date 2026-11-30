@@ -63,9 +63,9 @@ export function VideoSlide({ q, active, muted, setMuted }: { q: Quote; active: b
     <div className="absolute inset-0 bg-black" onClick={tap}>
       <video ref={ref} src={q.videoUrl} poster={q.thumbUrl} playsInline loop muted={muted} preload={active ? 'auto' : 'metadata'}
         className="absolute inset-0 w-full h-full object-contain" />
-      <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
       {muted && active && (
-        <div className="absolute top-24 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-2 rounded-full bg-black/50 text-kem text-sm pointer-events-none">
+        <div className="absolute left-4 bottom-24 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 text-kem text-xs pointer-events-none">
           <VolumeX className="w-4 h-4" /> Chạm để bật tiếng
         </div>
       )}
@@ -76,10 +76,6 @@ export function VideoSlide({ q, active, muted, setMuted }: { q: Quote; active: b
           </div>
         </div>
       )}
-      <div className="absolute left-4 right-20 bottom-28 text-left pointer-events-none">
-        <p className="text-sm font-semibold text-kem">NGẪM · ông Tư &amp; bé Bin</p>
-        <p className="mt-1 font-serif text-[15px] leading-snug text-kem/90 line-clamp-3">“{q.content}”</p>
-      </div>
     </div>
   );
 }

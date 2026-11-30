@@ -18,8 +18,7 @@ await step('03_vuot', async () => { await page.evaluate(() => { const f = docume
 await step('04_vuot2', async () => { await page.evaluate(() => { const f = document.querySelector('.feed'); f.scrollTo({ top: f.clientHeight * 2 }); }); await page.waitForTimeout(1200); });
 await step('05_kham_pha', async () => { await page.getByText('Khám phá', { exact: true }).last().click(); });
 await step('06_loc', async () => { await page.getByRole('button', { name: 'Cô đơn' }).click(); await page.waitForTimeout(1200); });
-await step('07_chia_se', async () => { await page.getByText('Chia sẻ', { exact: true }).last().click(); });
-await page.keyboard.press('Escape'); await page.mouse.click(195, 80); await page.waitForTimeout(600);
+await step('07_chia_se', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.getByText('Chia sẻ', { exact: true }).last().click(); });
 await step('08_them', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.locator('button:has(svg.lucide-ellipsis), button:has(svg.lucide-more-horizontal)').last().click(); });
 await step('09_tim', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.getByLabel('Tìm kiếm').click(); await page.keyboard.type('mẹ'); });
 await step('10_so_tay', async () => { await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(4500); await page.getByText('Sổ tay', { exact: true }).last().click(); });

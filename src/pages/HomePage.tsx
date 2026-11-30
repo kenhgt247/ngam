@@ -95,8 +95,8 @@ export default function HomePage() {
   const buildFeed = useCallback(() => {
     if (tab === 'video') return videos;
     let list = visible;
-    if (filter.category) list = list.filter(q => q.category === filter.category);
-    if (filter.mood) list = list.filter(q => q.mood === filter.mood);
+    if (filter.category) list = list.filter(q => norm(q.category) === norm(filter.category!));
+    if (filter.mood) list = list.filter(q => norm(q.mood) === norm(filter.mood!));
     const first: Quote[] = [];
     const pick = (id?: string | null, s?: string) => list.find(q => (id && q.id === id) || (s && (q.slug === s || q.id === s)));
     const start = pick(startId) || (slug && !filter.category && !filter.mood ? pick(null, slug) : undefined);
@@ -223,7 +223,7 @@ export default function HomePage() {
 
   const filterLabel = filter.category || filter.mood;
   return (
-    <main className="relative w-full h-[100dvh] overflow-hidden bg-reu">
+    <main className="relative w-full h-[100dvh] overflow-hidden bg-reu sm:max-w-[460px] sm:mx-auto sm:border-x sm:border-white/10 sm:shadow-2xl">
       {/* ---- danh sách vuốt dọc */}
       <div ref={feedRef} onScroll={onScroll} className="feed">
         {feed.map((q, i) => (
