@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, ReactNode } from 'react';
 import ReactPlayer from 'react-player';
 import { Heart, MessageCircle, Bookmark, Headphones, Share2, MoreHorizontal, Play, Volume2, VolumeX, Pause, Sun } from 'lucide-react';
 import { Quote } from '../types';
-import { bgOf, cap, authorOf, todayLabel } from '../utils/feed';
+import { bgOf, cap, authorOf, todayLabel, mediaUrl } from '../utils/feed';
 
 const sizeFor = (t: string) => (t.length < 60 ? 'text-[30px] sm:text-5xl' : t.length < 120 ? 'text-[26px] sm:text-4xl' : t.length < 200 ? 'text-[22px] sm:text-3xl' : 'text-[19px] sm:text-2xl');
 
@@ -61,7 +61,7 @@ export function VideoSlide({ q, active, muted, setMuted }: { q: Quote; active: b
   };
   return (
     <div className="absolute inset-0 bg-black" onClick={tap}>
-      <video ref={ref} src={q.videoUrl} poster={q.thumbUrl} playsInline loop muted={muted} preload={active ? 'auto' : 'metadata'}
+      <video ref={ref} src={mediaUrl(q.videoUrl)} poster={mediaUrl(q.thumbUrl)} playsInline loop muted={muted} preload={active ? 'auto' : 'metadata'}
         className="absolute inset-0 w-full h-full object-contain" />
       <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
       {muted && active && (

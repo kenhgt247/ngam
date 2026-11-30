@@ -29,3 +29,10 @@ export function todayQuote(list: Quote[]) {
 export function shuffle<T>(a: T[]) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
 
 export const todayLabel = () => new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+
+/** Video/ảnh bìa đang nằm ở GitHub Release: phát qua máy chủ trang làm video để iPhone xem được. */
+export function mediaUrl(u?: string) {
+  if (!u) return u;
+  const m = u.match(/^https:\/\/github\.com\/kenhgt247\/hdvideos\/releases\/download\/(job-[a-z0-9]+)\/(.+)$/i);
+  return m ? `https://hdv.buivanbac.workers.dev/ngam-v/${m[1]}/${m[2]}` : u;
+}
