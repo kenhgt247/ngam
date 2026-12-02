@@ -64,30 +64,33 @@ export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: b
     if (muted) { setMuted(false); send('unMute'); send('play'); return; }
     if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); }
   };
-  // Facebook: khung lùi khỏi cột nút bên phải (72px) và dòng chữ bên dưới, để nút ▶ / loa / toàn màn hình của Facebook không bị che
-  // Khung dọc 9:16 vừa vùng trống: dưới thanh trên (9%), trên dòng chữ (170px), trái cột nút bên phải (72px)
+  // Video từ nguồn ngoài (YouTube, TikTok, Facebook): khung dọc 9:16 có viền sáng, nền mờ theo màu video — nhìn là biết
+  // đây là video ngoài, khác video NGẪM tự làm (tràn màn hình). Khung vừa vùng trống: dưới thanh trên (9%),
+  // trên dòng chữ (170px), trái cột nút bên phải (72px), nên nút của trình phát không bị che.
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390, vh = typeof window !== 'undefined' ? window.innerHeight : 844;
   const fbW = Math.round(Math.min(420, vw - 84, (vh * 0.91 - 170) * 9 / 16)), fbH = Math.round(fbW * 16 / 9);
   const fbLeft = Math.max(8, Math.round((vw - 72 - fbW) / 2)), fbTop = Math.round(vh * 0.09 + Math.max(0, (vh * 0.91 - 170 - fbH) / 2));
   const src = embedUrl(kind, id, q.videoUrl || '', fbW, fbH) + (kind === 'youtube' ? '&enablejsapi=1' : '');
-  const thumb = kind === 'youtube' ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : kind === 'facebook' && /^\d{6,25}$/.test(id) ? `/api/thumb?id=${id}` : '';
+  const thumb = kind === 'youtube' ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+    : kind === 'facebook' && /^\d{6,25}$/.test(id) ? `/api/thumb?id=${id}`
+    : kind === 'tiktok' && q.videoUrl ? `/api/thumb?tt=${encodeURIComponent(q.videoUrl)}` : '';
   const [thumbOk, setThumbOk] = useState(true);
   return (
     <div className="absolute inset-0 bg-black">
-      {thumb && thumbOk && (kind === 'facebook'
-        // Nền mờ ăn theo màu chính video (như "ánh sáng nền" của YouTube), phủ tối nhẹ để khung video nổi lên
-        ? <><img src={thumb} alt="" referrerPolicy="no-referrer" onError={() => setThumbOk(false)}
-              className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-80" />
-            <div className="absolute inset-0 bg-black/35" /></>
-        : <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60 blur-sm" />)}
+      {thumb && thumbOk && <>
+        {/* Nền mờ ăn theo màu chính video (như "ánh sáng nền" của YouTube), phủ tối nhẹ để khung video nổi lên */}
+        <img src={thumb} alt="" referrerPolicy="no-referrer" onError={() => setThumbOk(false)}
+          className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-80" />
+        <div className="absolute inset-0 bg-black/35" />
+      </>}
       {active && <iframe ref={ref} src={src} title="video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
-        scrolling="no" style={kind === 'facebook' ? { left: fbLeft, top: fbTop, width: fbW, height: fbH,
-          boxShadow: '0 0 0 1px rgba(255,236,190,0.28), 0 0 26px 2px rgba(240,196,76,0.28), 0 18px 40px rgba(0,0,0,0.55)' } : undefined}
-        className={kind === 'facebook' ? 'absolute border-0 rounded-xl' : 'absolute inset-x-0 top-[8%] h-[84%] w-full border-0'} />}
+        scrolling="no" style={{ left: fbLeft, top: fbTop, width: fbW, height: fbH, background: '#000',
+          boxShadow: '0 0 0 1px rgba(255,236,190,0.28), 0 0 26px 2px rgba(240,196,76,0.28), 0 18px 40px rgba(0,0,0,0.55)' }}
+        className="absolute border-0 rounded-xl" />}
       {/* Lớp chạm giữ thao tác vuốt sang bài khác. Facebook: chạm lần đầu thì bỏ lớp này để bấm nút ▶ của Facebook */}
       {!(kind === 'facebook' && live) && <div className="absolute inset-0" onClick={tap} />}
       {active && kind !== 'facebook' && muted && (
-        <div className="absolute left-4 bottom-[150px] flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 text-kem text-xs pointer-events-none">
+        <div style={{ left: fbLeft + 10, top: fbTop + 10 }} className="absolute flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 text-kem text-xs pointer-events-none">
           <VolumeX className="w-4 h-4" /> Chạm để bật tiếng
         </div>
       )}
