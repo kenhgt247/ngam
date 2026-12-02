@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, ReactNode } from 'react';
 import ReactPlayer from 'react-player';
 import { Heart, MessageCircle, Bookmark, Headphones, Share2, MoreHorizontal, Play, Volume2, VolumeX, Pause, Sun } from 'lucide-react';
 import { Quote } from '../types';
-import { bgOf, cap, authorOf, todayLabel, mediaUrl } from '../utils/feed';
+import { bgOf, cap, authorOf, todayLabel, mediaUrl, isFresh } from '../utils/feed';
 import { embedUrl, KIND_NAME } from '../utils/videoLink';
 
 const sizeFor = (t: string) => (t.length < 60 ? 'text-[30px] sm:text-5xl' : t.length < 120 ? 'text-[26px] sm:text-4xl' : t.length < 200 ? 'text-[22px] sm:text-3xl' : 'text-[19px] sm:text-2xl');
@@ -19,6 +19,11 @@ export function QuoteSlide({ q, active, today, musicOn, onOpenVideo }: { q: Quot
           {today && (
             <div className="inline-flex items-center gap-1.5 mb-5 px-3 py-1 rounded-full bg-nang/20 border border-nang/40 text-nang text-xs font-semibold tracking-wide">
               <Sun className="w-3.5 h-3.5" /> Câu ngẫm hôm nay · {todayLabel()}
+            </div>
+          )}
+          {!today && isFresh(q) && (
+            <div className="inline-flex items-center gap-1.5 mb-5 px-3 py-1 rounded-full bg-la/30 border border-la/50 text-kem text-xs font-semibold tracking-wide">
+              ✨ Mới đăng
             </div>
           )}
           <div className="font-serif text-nang/70 text-7xl leading-none h-10 select-none">“</div>
