@@ -65,14 +65,17 @@ export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: b
     if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); }
   };
   // Facebook: khung lùi khỏi cột nút bên phải (72px) và dòng chữ bên dưới, để nút ▶ / loa / toàn màn hình của Facebook không bị che
-  const fbW = typeof window !== 'undefined' ? Math.min(420, window.innerWidth - 84) : 400;
-  const src = embedUrl(kind, id, q.videoUrl || '', fbW) + (kind === 'youtube' ? '&enablejsapi=1' : '');
+  // Khung dọc 9:16 vừa vùng trống: dưới thanh trên (9%), trên dòng chữ (170px), trái cột nút bên phải (72px)
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390, vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const fbW = Math.round(Math.min(420, vw - 84, (vh * 0.91 - 170) * 9 / 16)), fbH = Math.round(fbW * 16 / 9);
+  const fbLeft = Math.max(8, Math.round((vw - 72 - fbW) / 2)), fbTop = Math.round(vh * 0.09 + Math.max(0, (vh * 0.91 - 170 - fbH) / 2));
+  const src = embedUrl(kind, id, q.videoUrl || '', fbW, fbH) + (kind === 'youtube' ? '&enablejsapi=1' : '');
   const thumb = kind === 'youtube' ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '';
   return (
     <div className="absolute inset-0 bg-black">
       {thumb && <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60 blur-sm" />}
       {active && <iframe ref={ref} src={src} title="video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
-        scrolling="no" style={kind === 'facebook' ? { left: 12, width: fbW, top: '9%', bottom: 170 } : undefined}
+        scrolling="no" style={kind === 'facebook' ? { left: fbLeft, top: fbTop, width: fbW, height: fbH } : undefined}
         className={kind === 'facebook' ? 'absolute border-0 rounded-xl' : 'absolute inset-x-0 top-[8%] h-[84%] w-full border-0'} />}
       {/* Lớp chạm giữ thao tác vuốt sang bài khác. Facebook: chạm lần đầu thì bỏ lớp này để bấm nút ▶ của Facebook */}
       {!(kind === 'facebook' && live) && <div className="absolute inset-0" onClick={tap} />}
