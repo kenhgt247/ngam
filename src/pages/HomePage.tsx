@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { collection, query, where, getDocs, limit, updateDoc, doc, increment, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, limit, orderBy, updateDoc, doc, increment, setDoc, deleteDoc } from 'firebase/firestore';
 import { Home, Compass, Plus, Clapperboard, BookOpen, PenLine, Video as VideoIcon, Search, X, Link2, ImageDown, Copy, Repeat, Music, Flag, Smartphone, Info, ChevronUp, Bell, Trash2 } from 'lucide-react';
 import { db, auth } from '../lib/firebase';
 import { Quote } from '../types';
@@ -15,7 +15,7 @@ import { PostQuoteModal } from '../components/PostQuoteModal';
 import { Sheet, SheetItem } from '../components/Sheet';
 import { QuoteSlide, VideoSlide, EmbedSlide, ActionRail } from '../components/Slides';
 import { PostVideoModal } from '../components/PostVideoModal';
-import { hidden, todayQuote, shuffle, cap, bgOf } from '../utils/feed';
+import { hidden, todayQuote, shuffle, cap, bgOf, freshFirst, markSeen } from '../utils/feed';
 import { speak, stopSpeak, canSpeak } from '../utils/speak';
 import { shareQuoteImage } from '../utils/shareImage';
 import { stripAccents } from '../utils/moderation';
@@ -75,8 +75,13 @@ export default function HomePage() {
   // ---- tải câu (lưu bản sao để mở được khi mất mạng)
   const load = useCallback(async () => {
       try {
-        const snap = await getDocs(query(collection(db, 'quotes'), where('isApproved', '==', true), limit(500)));
-        const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as Quote));
+        // 500 câu bất kỳ + 40 câu mới nhất (cần chỉ mục isApproved + createdAt; chưa có thì bỏ qua, không lỗi)
+        const [snap, moi] = await Promise.all([
+          getDocs(query(collection(db, 'quotes'), where('isApproved', '==', true), limit(500))),
+          getDocs(query(collection(db, 'quotes'), where('isApproved', '==', true), orderBy('createdAt', 'desc'), limit(40))).catch(e => { console.warn('Chưa có chỉ mục câu mới:', e?.message); return null; }),
+        ]);
+        const seenIds = new Set<string>();
+        const list = [...(moi ? moi.docs : []), ...snap.docs].filter(d => !seenIds.has(d.id) && (seenIds.add(d.id), true)).map(d => ({ id: d.id, ...d.data() } as Quote));
         if (list.length) {
           setAll(list);
           try { localStorage.setItem('ngam_cache', JSON.stringify(list.slice(0, 300).map(q => ({ ...q, imageUrl: (q.imageUrl || '').startsWith('data:') ? '' : q.imageUrl })))); } catch {}
@@ -102,7 +107,10 @@ export default function HomePage() {
     const pick = (id?: string | null, s?: string) => list.find(q => (id && q.id === id) || (s && (q.slug === s || q.id === s)));
     const start = pick(startId) || (slug && !filter.category && !filter.mood ? pick(null, slug) : undefined);
     if (start) first.push(start);
-    else if (!filter.category && !filter.mood && today) first.push(today);
+    else if (!filter.category && !filter.mood) {
+      first.push(...freshFirst(list));               // bài mới đăng (3 ngày) mà máy này chưa xem: lên đầu, mới nhất trước
+      if (today && !first.includes(today)) first.push(today);
+    }
     return [...first, ...shuffle(list.filter(q => !first.includes(q)))];
   }, [tab, visible, videos, filter, startId, slug, today]);
 
@@ -114,6 +122,7 @@ export default function HomePage() {
   }, [loading, buildFeed]);
 
   const cur = feed[active];
+  useEffect(() => { if (cur && tab === 'home') markSeen(cur.id); }, [cur, tab]);   // đã thấy bài mới này thì lần sau thôi đẩy lên đầu
 
   // ---- vuốt: biết đang ở câu nào, nạp thêm khi gần hết
   const onScroll = () => {

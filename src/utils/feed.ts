@@ -36,3 +36,23 @@ export function mediaUrl(u?: string) {
   const m = u.match(/^https:\/\/github\.com\/kenhgt247\/hdvideos\/releases\/download\/(job-[a-z0-9]+)\/(.+)$/i);
   return m ? `https://hdv.buivanbac.workers.dev/ngam-v/${m[1]}/${m[2]}` : u;
 }
+
+/** Bài mới: đăng trong FRESH_DAYS ngày gần đây. Máy này đã lướt qua thì thôi không đẩy lên đầu nữa. */
+const FRESH_DAYS = 3;
+const SEEN_KEY = 'ngam_seen_new';
+function seenSet(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch { return new Set(); }
+}
+export function markSeen(id: string) {
+  try {
+    const s = seenSet();
+    if (s.has(id)) return;
+    s.add(id);
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...s].slice(-300)));
+  } catch {}
+}
+export const isFresh = (q: Quote) => (q.createdAt || 0) > Date.now() - FRESH_DAYS * 86400e3;
+export function freshFirst(list: Quote[], max = 12) {
+  const seen = seenSet();
+  return list.filter(q => isFresh(q) && !seen.has(q.id)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, max);
+}
