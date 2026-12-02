@@ -78,18 +78,6 @@ export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: b
           <VolumeX className="w-4 h-4" /> Chạm để bật tiếng
         </div>
       )}
-      {active && kind === 'facebook' && (
-        live ? (
-          <button onClick={() => window.open(/^\d{6,25}$/.test(id) ? `https://www.facebook.com/watch/?v=${id}` : q.videoUrl, '_blank')}
-            className="absolute left-4 bottom-[150px] flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 border border-white/15 text-kem text-xs active:scale-95">
-            Bấm ▶ trên video để xem · <span className="underline">Mở trên Facebook</span>
-          </button>
-        ) : (
-          <div className="absolute left-4 bottom-[150px] flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 text-kem text-xs pointer-events-none">
-            ▶ Chạm để xem video Facebook
-          </div>
-        )
-      )}
       {paused && <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><div className="w-20 h-20 rounded-full bg-black/40 flex items-center justify-center text-kem"><Pause className="w-9 h-9" fill="currentColor" /></div></div>}
       <div className="absolute left-4 right-20 bottom-24 text-left pointer-events-none">
         <p className="text-sm font-semibold text-kem text-shadow">{q.author} · <span className="font-normal text-kem/70">{KIND_NAME[kind]}</span></p>
