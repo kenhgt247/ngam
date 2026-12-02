@@ -5,12 +5,16 @@ export function parseVideoLink(raw: string): { kind: VideoKind; id: string; url:
   const u = raw.trim();
   let m = u.match(/(?:youtube\.com\/(?:shorts\/|watch\?(?:.*&)?v=|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
   if (m) return { kind: 'youtube', id: m[1], url: `https://www.youtube.com/shorts/${m[1]}` };
-  m = u.match(/tiktok\.com\/@[^/]+\/video\/(\d{8,25})/i) || u.match(/tiktok\.com\/(?:embed\/v2\/|player\/v1\/)(\d{8,25})/i);
+  m = u.match(/tiktok\.com\/@[^/]+\/video\/(\d{8,25})/i) || u.match(/tiktok\.com\/(?:embed\/v2\/|player\/v1\/|v\/)(\d{8,25})/i);
   if (m) return { kind: 'tiktok', id: m[1], url: u.split('?')[0] };
   m = u.match(/facebook\.com\/(?:reel\/|watch\/?\?v=|[^/]+\/videos\/)(\d{6,25})/i) || u.match(/fb\.watch\/([A-Za-z0-9_-]+)/i);
   if (m) return { kind: 'facebook', id: m[1], url: u.split('&')[0] };
   return null;
 }
+
+/** Link rút gọn khi bấm "Chia sẻ → Sao chép liên kết" trên điện thoại: chưa có mã video, phải mở ra mới biết. */
+export const isShortLink = (raw: string) =>
+  /^https?:\/\/(?:(?:vt|vm)\.tiktok\.com\/|(?:www\.|m\.)?tiktok\.com\/t\/|(?:www\.|m\.)?facebook\.com\/share\/(?:r|v)\/|fb\.watch\/)/i.test(raw.trim());
 
 /** Link khung phát nhúng (tự phát, tắt tiếng) */
 export function embedUrl(kind: VideoKind, id: string, url: string) {

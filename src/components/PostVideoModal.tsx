@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { addDoc, collection, getDocs, query, where } from 'firebase/firestore';
 import slugify from 'slugify';
 import { db } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
 import { Sheet } from './Sheet';
 import { checkQuote, LIMITS } from '../utils/moderation';
-import { parseVideoLink, KIND_NAME } from '../utils/videoLink';
+import { parseVideoLink, KIND_NAME, isShortLink } from '../utils/videoLink';
 
 const CATS = ['Bài học cuộc sống', 'Ngẫm sự đời', 'Trưởng thành', 'Tình người', 'Tiền bạc và giá trị', 'Cố gắng', 'Chữa lành', 'Bình yên', 'Buông bỏ', 'Nhân quả'];
 
@@ -17,7 +17,20 @@ export function PostVideoModal({ isOpen, onClose, onDone }: { isOpen: boolean; o
   const [cat, setCat] = useState('Ngẫm sự đời');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
   const v = parseVideoLink(link);
+
+  // Link rút gọn từ điện thoại (vt.tiktok.com/..., facebook.com/share/r/...): nhờ máy chủ mở ra link đầy đủ
+  useEffect(() => {
+    const u = link.trim();
+    if (v || !isShortLink(u)) return;
+    let huy = false;
+    setOpening(true);
+    fetch('/api/link?u=' + encodeURIComponent(u)).then(r => r.json()).then(j => {
+      if (!huy && j && j.url && parseVideoLink(j.url)) setLink(j.url);
+    }).catch(() => {}).finally(() => { if (!huy) setOpening(false); });
+    return () => { huy = true; };
+  }, [link, v]);
 
   const submit = async () => {
     if (!user || busy) return;
@@ -56,7 +69,7 @@ export function PostVideoModal({ isOpen, onClose, onDone }: { isOpen: boolean; o
       <label className="block text-xs uppercase tracking-widest text-kem/50 mt-5 mb-2">Link video</label>
       <input value={link} onChange={e => setLink(e.target.value)} inputMode="url" placeholder="https://www.tiktok.com/@ban/video/..."
         className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/10 outline-none focus:border-nang/60 text-kem placeholder:text-kem/35 select-text" />
-      {link.trim() && <p className={`text-xs mt-1.5 ${v ? 'text-emerald-300' : 'text-rose-300'}`}>{v ? `✓ Video ${KIND_NAME[v.kind]}` : 'Chưa nhận ra link này'}</p>}
+      {link.trim() && <p className={`text-xs mt-1.5 ${v ? 'text-emerald-300' : opening ? 'text-kem/70' : 'text-rose-300'}`}>{v ? `✓ Video ${KIND_NAME[v.kind]}` : opening ? 'Đang mở link rút gọn…' : 'Chưa nhận ra link này'}</p>}
       <label className="block text-xs uppercase tracking-widest text-kem/50 mt-5 mb-2">Câu ngẫm về video ({LIMITS.minLen}–{LIMITS.maxLen} ký tự)</label>
       <textarea value={text} onChange={e => setText(e.target.value)} rows={3} maxLength={LIMITS.maxLen} placeholder="Video này nhắc mình điều gì?"
         className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/10 outline-none focus:border-nang/60 text-kem placeholder:text-kem/35 select-text font-serif" />
