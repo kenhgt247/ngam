@@ -64,13 +64,16 @@ export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: b
     if (muted) { setMuted(false); send('unMute'); send('play'); return; }
     if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); }
   };
-  const src = embedUrl(kind, id, q.videoUrl || '') + (kind === 'youtube' ? '&enablejsapi=1' : '');
+  // Facebook: khung lùi khỏi cột nút bên phải (72px) và dòng chữ bên dưới, để nút ▶ / loa / toàn màn hình của Facebook không bị che
+  const fbW = typeof window !== 'undefined' ? Math.min(420, window.innerWidth - 84) : 400;
+  const src = embedUrl(kind, id, q.videoUrl || '', fbW) + (kind === 'youtube' ? '&enablejsapi=1' : '');
   const thumb = kind === 'youtube' ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '';
   return (
     <div className="absolute inset-0 bg-black">
       {thumb && <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60 blur-sm" />}
       {active && <iframe ref={ref} src={src} title="video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
-        scrolling="no" className={kind === 'facebook' ? 'absolute left-1/2 -translate-x-1/2 top-[12%] h-[72%] w-full max-w-[420px] border-0' : 'absolute inset-x-0 top-[8%] h-[84%] w-full border-0'} />}
+        scrolling="no" style={kind === 'facebook' ? { left: 12, width: fbW, top: '9%', bottom: 170 } : undefined}
+        className={kind === 'facebook' ? 'absolute border-0 rounded-xl' : 'absolute inset-x-0 top-[8%] h-[84%] w-full border-0'} />}
       {/* Lớp chạm giữ thao tác vuốt sang bài khác. Facebook: chạm lần đầu thì bỏ lớp này để bấm nút ▶ của Facebook */}
       {!(kind === 'facebook' && live) && <div className="absolute inset-0" onClick={tap} />}
       {active && kind !== 'facebook' && muted && (
