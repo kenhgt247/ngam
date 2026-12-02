@@ -32,6 +32,8 @@ jobs:
       - name: Dua anh len nhanh kiem-tra-anh
         run: |
           cd shots
+          # Nhánh này chỉ chứa ảnh: dặn Vercel đừng dựng trang từ nhánh này (khỏi email "triển khai thất bại")
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
           git init -q && git checkout -q -b kiem-tra-anh
           git config user.name "kiem-tra" && git config user.email "kiem-tra@users.noreply.github.com"
           git add -A && git commit -q -m "anh kiem tra ${{ github.sha }}"
