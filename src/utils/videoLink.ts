@@ -21,7 +21,9 @@ export const isShortLink = (raw: string) =>
 export function embedUrl(kind: VideoKind, id: string, url: string) {
   if (kind === 'youtube') return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${id}&rel=0&modestbranding=1`;
   if (kind === 'tiktok') return `https://www.tiktok.com/player/v1/${id}?autoplay=1&loop=1&music_info=0&description=0&rel=0`;
-  return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&autoplay=true&mute=1`;
+  // Facebook: dựng khung theo mã video (bài cũ có thể lưu link rút gọn/fb.watch mà khung phát không đọc được)
+  const href = /^\d{6,25}$/.test(id) ? `https://www.facebook.com/watch/?v=${id}` : url;
+  return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(href)}&show_text=false&autoplay=true&mute=1&allowfullscreen=true&width=400`;
 }
 
 export const KIND_NAME: Record<VideoKind, string> = { youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook' };

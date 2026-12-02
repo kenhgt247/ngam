@@ -49,6 +49,7 @@ export function QuoteSlide({ q, active, today, musicOn, onOpenVideo }: { q: Quot
 export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: boolean; muted: boolean; setMuted: (m: boolean) => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [paused, setPaused] = useState(false);
+  const [live, setLive] = useState(false);          // Facebook: đã chạm để điều khiển khung phát chưa
   const kind = q.videoKind!, id = q.videoId || '';
   const send = (cmd: 'unMute' | 'mute' | 'play' | 'pause') => {
     const w = ref.current?.contentWindow; if (!w) return;
@@ -57,9 +58,9 @@ export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: b
       w.postMessage(JSON.stringify({ event: 'command', func: f, args: [] }), '*');
     } else if (kind === 'tiktok') w.postMessage({ type: cmd, value: null, 'x-tiktok-player': true }, '*');
   };
-  useEffect(() => { if (active && !muted) setTimeout(() => send('unMute'), 900); setPaused(false); }, [active]);
+  useEffect(() => { if (active && !muted) setTimeout(() => send('unMute'), 900); setPaused(false); setLive(false); }, [active]);
   const tap = () => {
-    if (kind === 'facebook') { window.open(q.videoUrl, '_blank'); return; }
+    if (kind === 'facebook') { setLive(true); return; }    // bỏ lớp chạm, để bấm thẳng nút ▶ của Facebook
     if (muted) { setMuted(false); send('unMute'); send('play'); return; }
     if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); }
   };
@@ -68,13 +69,26 @@ export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: b
   return (
     <div className="absolute inset-0 bg-black">
       {thumb && <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60 blur-sm" />}
-      {active && <iframe ref={ref} src={src} title="video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        className="absolute inset-x-0 top-[8%] h-[84%] w-full border-0" />}
-      <div className="absolute inset-0" onClick={tap} />
-      {active && (muted || kind === 'facebook') && (
+      {active && <iframe ref={ref} src={src} title="video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+        scrolling="no" className={kind === 'facebook' ? 'absolute left-1/2 -translate-x-1/2 top-[12%] h-[72%] w-full max-w-[420px] border-0' : 'absolute inset-x-0 top-[8%] h-[84%] w-full border-0'} />}
+      {/* Lớp chạm giữ thao tác vuốt sang bài khác. Facebook: chạm lần đầu thì bỏ lớp này để bấm nút ▶ của Facebook */}
+      {!(kind === 'facebook' && live) && <div className="absolute inset-0" onClick={tap} />}
+      {active && kind !== 'facebook' && muted && (
         <div className="absolute left-4 bottom-[150px] flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 text-kem text-xs pointer-events-none">
-          <VolumeX className="w-4 h-4" /> {kind === 'facebook' ? 'Chạm để mở trên Facebook' : 'Chạm để bật tiếng'}
+          <VolumeX className="w-4 h-4" /> Chạm để bật tiếng
         </div>
+      )}
+      {active && kind === 'facebook' && (
+        live ? (
+          <button onClick={() => window.open(/^\d{6,25}$/.test(id) ? `https://www.facebook.com/watch/?v=${id}` : q.videoUrl, '_blank')}
+            className="absolute left-4 bottom-[150px] flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 border border-white/15 text-kem text-xs active:scale-95">
+            Bấm ▶ trên video để xem · <span className="underline">Mở trên Facebook</span>
+          </button>
+        ) : (
+          <div className="absolute left-4 bottom-[150px] flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 text-kem text-xs pointer-events-none">
+            ▶ Chạm để xem video Facebook
+          </div>
+        )
       )}
       {paused && <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><div className="w-20 h-20 rounded-full bg-black/40 flex items-center justify-center text-kem"><Pause className="w-9 h-9" fill="currentColor" /></div></div>}
       <div className="absolute left-4 right-20 bottom-24 text-left pointer-events-none">
