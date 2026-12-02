@@ -73,7 +73,7 @@ export function EmbedSlide({ q, active, muted, setMuted }: { q: Quote; active: b
   const src = embedUrl(kind, id, q.videoUrl || '', fbW, fbH) + (kind === 'youtube' ? '&enablejsapi=1' : '');
   const thumb = kind === 'youtube' ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
     : kind === 'facebook' && /^\d{6,25}$/.test(id) ? `/api/thumb?id=${id}`
-    : kind === 'tiktok' && q.videoUrl ? `/api/thumb?tt=${encodeURIComponent(q.videoUrl)}` : '';
+    : kind === 'tiktok' && q.videoUrl ? `/api/thumb?tt=${encodeURIComponent(q.videoUrl)}&tid=${id}` : '';
   const [thumbOk, setThumbOk] = useState(true);
   return (
     <div className="absolute inset-0 bg-black">
